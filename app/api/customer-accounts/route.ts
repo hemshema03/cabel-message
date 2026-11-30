@@ -14,7 +14,7 @@ export async function GET(){
       const accrued=await db.rpc('accrue_customer_bills');
       if(accrued.error)throw accrued.error;
       return readAllPages(async offset=>{
-      const r=await db.from('customers').select('id,customer_code,name,area,cin,phone,profile,monthly_rent,channel_fee,balance,discount,is_active,opted_out').order('customer_code').range(offset,offset+99);
+      const r=await db.from('customers').select('id,customer_code,name,area,cin,phone,profile,monthly_rent,channel_fee,balance,discount,is_active,opted_out,created_at').order('customer_code').range(offset,offset+99);
       if(r.error)throw r.error;
       return r.data??[];
       },100000);
@@ -52,12 +52,12 @@ export async function POST(req:Request){
       if(!sheet||sheet.rowCount>10001)throw Error('Use a workbook with up to 10,000 customer rows.');
       const headers=new Map<string,number>();
       sheet.getRow(1).eachCell((cell,index)=>headers.set(cell.text.trim().toUpperCase(),index));
-      for(const [,label] of columns)if(!headers.has(label))throw Error('Missing Excel column: '+label);
+      for(const [key,label] of columns)if(key!=='installation_amount'&&!headers.has(label))throw Error('Missing Excel column: '+label);
       const rows:ReturnType<typeof entry>[]=[];
       sheet.eachRow((row,index)=>{
         if(index===1)return;
         const form=blankForm();
-        for(const [key,label] of columns)form[key]=row.getCell(headers.get(label)!).text.trim();
+        for(const [key,label] of columns)if(headers.has(label))form[key]=row.getCell(headers.get(label)!).text.trim();
         if(headers.has('CIN'))form.cin=row.getCell(headers.get('CIN')!).text.trim();
         try{rows.push(entry(form));}catch{throw Error('Check required fields and amounts on Excel row '+index);}
       });
@@ -73,6 +73,19 @@ export async function POST(req:Request){
       if(result.error?.code==='23505')throw Error('This street already exists in that area and city.');
       if(result.error)throw result.error;
       return Response.json({message:'Street added.'});
+    }
+    if(body.action==='edit-balance'){
+      const {id,balance,expected}=z.object({
+        id:z.string().uuid(),
+        balance:z.number().finite().min(0).max(9999999999).multipleOf(.01),
+        expected:z.number().finite().min(0).multipleOf(.01)
+      }).parse(body);
+      const accrued=await db.rpc('accrue_customer_bills');
+      if(accrued.error)throw accrued.error;
+      const result=await db.from('customers').update({balance}).eq('id',id).eq('balance',expected).select('id');
+      if(result.error)throw result.error;
+      if(!result.data.length)throw Error('Outstanding amount changed or customer was removed. Refresh and try again.');
+      return Response.json({message:'Outstanding amount updated.'});
     }
     if(body.action==='batch-paid'){
       const {ids, balance}=z.object({

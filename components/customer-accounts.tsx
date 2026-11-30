@@ -39,8 +39,8 @@ const tableColumns = [
 type ColumnKey = (typeof tableColumns)[number][0];
 const filterKeys = [
   "customer_code", "name", "mobile", "vc", "box", "mso", "street",
-  "plan", "agent", "status", "channels", "cin", "door",
-] as const satisfies readonly ColumnKey[];
+  "plan", "agent", "status", "payment_status", "channels", "cin", "door",
+] as const satisfies readonly (ColumnKey | "payment_status")[];
 type FilterKey = (typeof filterKeys)[number];
 type Filters = Partial<Record<FilterKey, string>>;
 const columnLabels = Object.fromEntries(tableColumns);
@@ -48,6 +48,8 @@ const columnLabels = Object.fromEntries(tableColumns);
 function dropdownOptions(key: FilterKey, accounts: Account[], masters: Master[], streets: Street[]) {
   let values: string[];
   switch (key) {
+    case "payment_status":
+      return ["Paid", "Unpaid"];
     case "street":
       values = [...streets.map(street => street.name), ...accounts.map(row => row.profile.street ?? "")];
       break;
@@ -141,7 +143,7 @@ const optionalColumns = tableColumns.filter(
 );
 const configurableColumns = [...optionalColumns, ["actions", "Actions"]] as const;
 const columnKeys: ColumnKey[] = configurableColumns.map(([key]) => key);
-const defaultColumns: ColumnKey[] = ["customer_code", "name", "mobile", "vc", "balance", "actions"];
+const defaultColumns: ColumnKey[] = ["customer_code", "name", "mobile", "vc", "installation_amount", "balance", "actions"];
 const preferenceKey = "cable.customer-directory.columns.v2";
 
 function savedColumns(): ColumnKey[] {
@@ -283,6 +285,7 @@ function Profile({
                           "plan",
                           "agent",
                           "monthly_rent",
+                          "installation_amount",
                           "balance",
                         ].includes(key) ===
                         (section === "Connection details"),
@@ -404,12 +407,12 @@ function Profile({
                                   key === "city"
                                 }
                                 type={
-                                  key === "monthly_rent" || key === "balance"
+                                  key === "monthly_rent" || key === "installation_amount" || key === "balance"
                                     ? "number"
                                     : "text"
                                 }
                                 step="0.01"
-                                min={key === "monthly_rent" ? 0 : undefined}
+                                min={key === "monthly_rent" || key === "installation_amount" ? 0 : undefined}
                                 onChange={(e) => change(key, e.target.value)}
                               />
                             )}
@@ -590,9 +593,11 @@ export default function CustomerAccounts({
   const [selected, setSelected] = useState<string[]>([]);
   const [compose, setCompose] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [balanceEdit, setBalanceEdit] = useState<{ id: string; value: string; expected: number } | null>(null);
   const [agentEdit, setAgentEdit] = useState<{ original: string; name: string } | null>(null);
   const [mobileDetails, setMobileDetails] = useState<string | null>(null);
   const [mobileTools, setMobileTools] = useState(false);
+  const [mobileSelect, setMobileSelect] = useState(false);
   const [pricedEdit, setPricedEdit] = useState<{ original: string; name: string; amount: string } | null>(null);
 
   const [error, setError] = useState("");
@@ -694,6 +699,8 @@ export default function CustomerAccounts({
     const values = accountForm(row);
     return terms.every((key) => {
       const term = filters[key]!.trim().toLowerCase();
+      if (key === "payment_status")
+        return term === "paid" ? Number(row.balance) === 0 : Number(row.balance) > 0;
       if (key === "channels")
         return values.channels.some(name => name.trim() === filters[key]);
       if (key === "street" || key === "plan" || key === "agent" || key === "status")
@@ -741,7 +748,7 @@ export default function CustomerAccounts({
         if (key === "channels") value = form.channels.join(", ");
         else if (key === "monthly_rent" || key === "monthly_total")
           value = currency.format(monthlyRent(row.monthly_rent, row.channel_fee, row.discount));
-        else if (key === "balance") value = currency.format(Number(form.balance));
+        else if (key === "balance" || key === "installation_amount") value = currency.format(Number(form[key]));
         else if (key === "select" || key === "actions") value = "";
         else value = form[key];
         tableRow.insertCell().textContent = value || "—";
@@ -766,7 +773,7 @@ export default function CustomerAccounts({
           if (key === "channels") values[key] = form.channels.join(", ");
           else if (key === "monthly_rent" || key === "monthly_total")
             values[key] = monthlyRent(row.monthly_rent, row.channel_fee, row.discount);
-          else if (key === "balance") values[key] = Number(form.balance);
+          else if (key === "balance" || key === "installation_amount") values[key] = Number(form[key]);
           else if (key !== "select" && key !== "actions") values[key] = form[key] || "?";
         }
         sheet.addRow(values);
@@ -1134,7 +1141,7 @@ export default function CustomerAccounts({
                 const options = dropdownOptions(key, accounts, masters, streets);
                 return (
                   <label className="sv-label" key={key}>
-                    {columnLabels[key]}
+                    {key === "payment_status" ? "Payment status" : columnLabels[key]}
                     {options ? (
                       <select
                         className="sv-field"
@@ -1185,6 +1192,12 @@ export default function CustomerAccounts({
         className="space-y-1.5 bg-sv-page"
         aria-label="Customer directory controls"
       >
+        <div className="flex flex-wrap items-center gap-3 md:hidden">
+          <button type="button" className="sv-button border-sv-border bg-white text-sv-text" aria-pressed={mobileSelect} onClick={() => { setMobileSelect(!mobileSelect); if (!mobileSelect) setMobileTools(true); }}>
+            {mobileSelect ? "Done selecting" : "Select customers"} ({selected.length})
+          </button>
+          {mobileSelect && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={allMatchingSelected} disabled={busy || (!filtered.length && !selected.length)} ref={(input) => { if (input) input.indeterminate = !allMatchingSelected && selectedMatching > 0; }} onChange={(event) => { setCompose(false); setSelected(event.target.checked ? [...new Set([...selected, ...filtered.map((row) => row.id)])] : selected.filter(id => !filtered.some(row => row.id === id))); }} /> Select all matching</label>}
+        </div>
         <div className="grid grid-cols-4 gap-1 md:hidden">
           <button type="button" className="min-h-11 rounded bg-[#a82360] px-1 text-xs font-semibold text-white" onClick={() => setMobileTools(!mobileTools)} aria-expanded={mobileTools}>Actions</button>
           <button type="button" className="min-h-11 rounded bg-[#a82360] px-1 text-xs font-semibold text-white" onClick={() => { setDraftDescending(descending); setDraft({ ...filters }); }}>Filters{terms.length > 0 && ` (${terms.length})`}</button>
@@ -1395,11 +1408,13 @@ export default function CustomerAccounts({
         <div className="space-y-1.5 pb-28 md:hidden">
           {visible.map((row) => {
             const form = accountForm(row);
-            return <button type="button" key={row.id} className="block min-h-24 w-full rounded-md bg-[#505b6c] p-3 text-left text-white shadow-sm" onClick={() => setMobileDetails(row.id)}>
+            return <div key={row.id} className="flex items-stretch gap-2 rounded-md bg-[#505b6c] text-white shadow-sm">
+              {mobileSelect && <label className="flex items-center pl-3"><input type="checkbox" className="size-5" aria-label={"Select " + row.customer_code} disabled={busy} checked={selected.includes(row.id)} onChange={(event) => { setCompose(false); setSelected(event.target.checked ? [...selected, row.id] : selected.filter(id => id !== row.id)); }} /></label>}
+              <button type="button" className="block min-h-24 min-w-0 flex-1 p-3 text-left" onClick={() => setMobileDetails(row.id)}>
               <span className="flex items-start gap-2"><span aria-label={row.is_active ? "Active" : "Inactive"} className={`mt-1.5 size-3 shrink-0 rounded-full ${row.is_active ? "bg-[#4caf50]" : "bg-gray-400"}`} /><strong className="break-words text-lg leading-tight">{row.name}</strong></span>
               <span className="mt-2 flex justify-between gap-2"><span>ID : {row.customer_code}</span><strong className="text-[#ffeb3b]">{currency.format(row.balance)}</strong></span>
               <span className="mt-1 block break-words text-right text-sm text-gray-100">{[form.door, form.street, row.area, form.city].filter(Boolean).join(", ")}</span>
-            </button>;
+              </button></div>;
           })}
         </div>
         <div className="min-w-0 max-w-full max-h-[max(40dvh,calc(100dvh-239px))] overflow-auto max-md:hidden">
@@ -1497,8 +1512,25 @@ export default function CustomerAccounts({
                             ? currency.format(
                                 monthlyRent(row.monthly_rent, row.channel_fee, row.discount),
                               )
+                            : key === "installation_amount" ? currency.format(Number(f[key]))
                             : key === "balance"
-                              ? currency.format(Number(f[key]))
+                              ? balanceEdit?.id === row.id ? (
+                                <form className="flex items-center gap-1" onSubmit={(event) => {
+                                  event.preventDefault();
+                                  const amount = Number(balanceEdit.value);
+                                  if (!balanceEdit.value.trim() || !Number.isFinite(amount) || amount < 0 || amount > 9999999999 || !/^\d+(\.\d{1,2})?$/.test(balanceEdit.value)) {
+                                    setError("Enter a valid outstanding amount with up to two decimal places.");
+                                    return;
+                                  }
+                                  void save({ action: "edit-balance", id: row.id, balance: amount, expected: balanceEdit.expected }, () => setBalanceEdit(null));
+                                }}>
+                                  <input aria-label={"Outstanding amount for " + row.customer_code} className="sv-field w-28" type="number" min="0" max="9999999999" step="0.01" required value={balanceEdit.value} disabled={busy} onChange={(event) => setBalanceEdit({ ...balanceEdit, value: event.target.value })} />
+                                  <button className="sv-button bg-sv-blue text-white" type="submit" disabled={busy}>Save</button>
+                                  <button className="sv-button border-sv-border bg-white" type="button" disabled={busy} onClick={() => { setBalanceEdit(null); setError(""); }}>Cancel</button>
+                                </form>
+                              ) : (
+                                <span className="inline-flex items-center gap-2">{currency.format(Number(f[key]))}<button type="button" className="text-sv-blue underline" disabled={busy} aria-label={"Edit outstanding amount for " + row.customer_code} onClick={() => { setError(""); setBalanceEdit({ id: row.id, value: String(row.balance), expected: Number(row.balance) }); }}>Edit</button></span>
+                              )
                               : f[key] || "—"}
                         </td>
                       ))}

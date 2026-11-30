@@ -25,16 +25,24 @@ function useTamilDictation(onChange:(value:string)=>void,search=false){
   const session=useRef<Recognition|null>(null);
   const [listening,setListening]=useState(false);
   const [requesting,setRequesting]=useState(false);
-  const [hint,setHint]=useState('');
+  const [hint,setHintState]=useState('');
+  const hintTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+  function setHint(message:string,temporary=false){
+    if(hintTimer.current)clearTimeout(hintTimer.current);
+    hintTimer.current=null;
+    setHintState(message);
+    if(temporary)hintTimer.current=setTimeout(()=>{hintTimer.current=null;setHintState('');},5000);
+  }
   const latest=useRef(onChange);
   useEffect(()=>{latest.current=onChange},[onChange]);
   useEffect(()=>()=>{const active=session.current;session.current=null;try{active?.abort()}catch{/* Recognition may not have started yet. */}},[]);
+  useEffect(()=>()=>{if(hintTimer.current)clearTimeout(hintTimer.current);},[]);
 
   async function dictate(){
     if(session.current){session.current.stop();return;}
     const browser=window as Window & {SpeechRecognition?:Engine;webkitSpeechRecognition?:Engine};
     const Recognizer=browser.SpeechRecognition??browser.webkitSpeechRecognition;
-    if(!Recognizer){setHint('Voice input is unavailable in this browser. Type or use your Tamil keyboard microphone.');return;}
+    if(!Recognizer){setHint('Voice input is unavailable in this browser. Type or use your Tamil keyboard microphone.',true);return;}
     const active=new Recognizer();
     active.lang='ta-IN';
     active.continuous=false;
@@ -64,7 +72,7 @@ function useTamilDictation(onChange:(value:string)=>void,search=false){
     active.onerror=event=>{
       if(session.current!==active)return;
       failed=true;
-      setHint(speechErrors[event.error]??('Speech service error ('+event.error+'). Try the microphone on your Tamil keyboard.'));
+      setHint(speechErrors[event.error]??('Speech service error ('+event.error+'). Try the microphone on your Tamil keyboard.'),true);
     };
     active.onend=()=>{
       if(session.current!==active)return;
@@ -72,8 +80,8 @@ function useTamilDictation(onChange:(value:string)=>void,search=false){
       setListening(false);
       if(!finished && tentative){
         latest.current(tentative);
-        setHint(search?'Partial transcription. Check the search text.':'Partial transcription. Check the name before saving.');
-      }else if(!finished && !failed)setHint('The speech service returned no words. Try again or use your Tamil keyboard microphone.');
+        setHint(search?'Partial transcription. Check the search text.':'Partial transcription. Check the name before saving.',true);
+      }else if(!finished && !failed)setHint('The speech service returned no words. Try again or use your Tamil keyboard microphone.',true);
     };
     try{
       session.current=active;
@@ -82,7 +90,7 @@ function useTamilDictation(onChange:(value:string)=>void,search=false){
       if(!navigator.mediaDevices?.getUserMedia){
         session.current=null;
         setRequesting(false);
-        setHint('Microphone access is unavailable. Use HTTPS or localhost and check your browser settings.');
+        setHint('Microphone access is unavailable. Use HTTPS or localhost and check your browser settings.',true);
         return;
       }
       const stream=await navigator.mediaDevices.getUserMedia({audio:true});
@@ -103,7 +111,7 @@ function useTamilDictation(onChange:(value:string)=>void,search=false){
         ? 'Microphone access was blocked. Allow it in your browser site settings and try again.'
         : name==='NotFoundError'||name==='NotReadableError'
           ? 'No microphone is available. Check your device and try again.'
-          : 'Could not start the microphone. Check browser permissions.');
+          : 'Could not start the microphone. Check browser permissions.',true);
     }
   }
   return {dictate,listening,requesting,hint};

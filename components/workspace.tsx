@@ -10,6 +10,7 @@ import CampaignActions from "./campaign-actions";
 import DefaultImageSettings from "./default-image-settings";
 import UnpaidAccounts from "./unpaid-accounts";
 import AgentMessaging from "./agent-messaging";
+import Dashboard from "./dashboard";
 type Row = {
   id: string;
   name: string;
@@ -29,6 +30,7 @@ type Row = {
   customers?: Row;
 };
 const nav = [
+  ["dashboard", "Dashboard", "▦"],
   ["accounts", "All customers", "◎"],
   ["unpaid", "Unpaid bills", "₹"],
   ["customers", "Announcements", "♧"],
@@ -37,6 +39,7 @@ const nav = [
   ["settings", "Settings", "⚙"],
 ];
 const titles: Record<string, string> = {
+  dashboard: "Dashboard",
   accounts: "All customers",
   masters: "Masters",
   unpaid: "Unpaid bills",
@@ -61,18 +64,22 @@ async function api(path: string, body?: unknown, method = "POST") {
 }
 export default function Workspace({
   campaignId,
-}: { campaignId?: string } = {}) {
+  panelOverride,
+}: { campaignId?: string; panelOverride?: string } = {}) {
   const { panel } = useParams<{ panel: string }>();
-  const current = campaignId ? "history" : panel;
+  const [navCollapsed, setNavCollapsed] = useState(false);
+  const current = campaignId ? "history" : panelOverride ?? panel;
   return (
     <Panel
       key={campaignId ?? current}
       panel={current}
       campaignId={campaignId}
+      navCollapsed={navCollapsed}
+      setNavCollapsed={setNavCollapsed}
     />
   );
 }
-function Panel({ panel, campaignId }: { panel: string; campaignId?: string }) {
+function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: string; campaignId?: string; navCollapsed: boolean; setNavCollapsed: (collapsed: boolean) => void }) {
   const router = useRouter();
   const cache = useQueryClient();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -169,6 +176,7 @@ function Panel({ panel, campaignId }: { panel: string; campaignId?: string }) {
             <small>CUSTOMER MANAGER</small>
           </span>
         </Link>
+        <button type="button" className="hidden size-11 place-items-center text-2xl md:grid" aria-controls="main-nav" aria-expanded={!navCollapsed} aria-label={navCollapsed ? "Expand navigation" : "Collapse navigation"} onClick={() => setNavCollapsed(!navCollapsed)}>&#9776;</button>
         <button
           type="button"
           ref={menuButton}
@@ -217,7 +225,7 @@ function Panel({ panel, campaignId }: { panel: string; campaignId?: string }) {
       <aside
         id="main-nav"
         ref={menu}
-        className={`fixed bottom-0 left-0 top-0 z-50 w-[85vw] max-w-80 overflow-y-auto bg-white text-sm shadow-xl md:top-sv-header md:z-30 md:block md:w-sv-sidebar md:max-w-none md:bg-sv-sidebar md:pt-3 md:shadow-none ${menuOpen ? "block" : "hidden"}`}
+        className={`fixed bottom-0 left-0 top-0 z-50 w-[85vw] max-w-80 overflow-y-auto bg-white text-sm shadow-xl md:top-sv-header md:z-30 md:max-w-none md:bg-sv-sidebar md:pt-3 md:shadow-none ${navCollapsed ? "md:hidden" : "md:block md:w-sv-sidebar"} ${menuOpen ? "block" : "hidden"}`}
       >
         <div className="bg-gradient-to-br from-[#a82360] to-[#ef1261] px-5 py-7 text-white md:hidden"><div className="mb-3 grid size-14 place-items-center rounded-full bg-white/25 text-2xl">C</div><strong className="text-lg">Cable</strong><p>Operator workspace</p></div>
         <nav aria-label="Main navigation">
@@ -242,7 +250,7 @@ function Panel({ panel, campaignId }: { panel: string; campaignId?: string }) {
           ))}
         </nav>
       </aside>
-      <div className="min-w-0 pt-sv-header md:pl-sv-sidebar">
+      <div className={`min-w-0 pt-sv-header ${navCollapsed ? "" : "md:pl-sv-sidebar"}`}>
         <main id="main" className="min-w-0 space-y-3 px-3 py-4 max-md:bg-[#d7dfec] max-md:pb-24 lg:px-[30px]">
           {panel !== "accounts" && (
             <h1 className="mb-3 text-2xl font-semibold max-md:hidden">
@@ -276,6 +284,7 @@ function Panel({ panel, campaignId }: { panel: string; campaignId?: string }) {
           {["accounts", "masters"].includes(panel) && (
             <CustomerAccounts masterPage={panel === "masters"} ready={ready} />
           )}
+          {panel === "dashboard" && <Dashboard />}
           {panel === "unpaid" && <>
             <UnpaidAccounts ready={ready} />
           </>}
