@@ -24,10 +24,11 @@ const speechErrors:Record<string,string>={
 function useTamilDictation(onChange:(value:string)=>void,search=false){
   const session=useRef<Recognition|null>(null);
   const [listening,setListening]=useState(false);
+  const [requesting,setRequesting]=useState(false);
   const [hint,setHint]=useState('');
   const latest=useRef(onChange);
   useEffect(()=>{latest.current=onChange},[onChange]);
-  useEffect(()=>()=>{const active=session.current;session.current=null;active?.abort()},[]);
+  useEffect(()=>()=>{const active=session.current;session.current=null;try{active?.abort()}catch{/* Recognition may not have started yet. */}},[]);
 
   async function dictate(){
     if(session.current){session.current.stop();return;}
@@ -76,23 +77,42 @@ function useTamilDictation(onChange:(value:string)=>void,search=false){
     };
     try{
       session.current=active;
-      setListening(true);
+      setRequesting(true);
+      setHint('Allow microphone access in your browser to start Tamil voice input.');
+      if(!navigator.mediaDevices?.getUserMedia){
+        session.current=null;
+        setRequesting(false);
+        setHint('Microphone access is unavailable. Use HTTPS or localhost and check your browser settings.');
+        return;
+      }
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      stream.getTracks().forEach(track=>track.stop());
+      if(session.current!==active)return;
       setHint('Starting Tamil microphone…');
       if(Recognizer.available && 'processLocally' in active){
         try{active.processLocally=await Recognizer.available({langs:['ta-IN'],processLocally:true})==='available';}
         catch{/* Use the browser default if local availability cannot be checked. */}
       }
-      if(session.current===active)active.start();
+      if(session.current===active){active.start();setRequesting(false);setListening(true);}
     }
-    catch{session.current=null;setListening(false);setHint('Could not start the microphone. Check browser permissions.');}
+    catch(error){
+      if(session.current!==active)return;
+      session.current=null;setRequesting(false);setListening(false);
+      const name=error instanceof Error?error.name:'';
+      setHint(name==='NotAllowedError'||name==='SecurityError'
+        ? 'Microphone access was blocked. Allow it in your browser site settings and try again.'
+        : name==='NotFoundError'||name==='NotReadableError'
+          ? 'No microphone is available. Check your device and try again.'
+          : 'Could not start the microphone. Check browser permissions.');
+    }
   }
-  return {dictate,listening,hint};
+  return {dictate,listening,requesting,hint};
 }
 
 export function TamilSearchMic({onChange}:{onChange:(value:string)=>void}){
-  const {dictate,listening,hint}=useTamilDictation(onChange,true);
+  const {dictate,listening,requesting,hint}=useTamilDictation(onChange,true);
   return <div className="relative shrink-0">
-    <button type="button" className="grid h-9 w-11 place-items-center border border-l-0 border-sv-border bg-white text-sv-primary" onClick={dictate} aria-pressed={listening} aria-label={listening?'Stop Tamil dictation':'Search by voice in Tamil'} title="Search by voice in Tamil">
+    <button type="button" className="grid h-9 w-11 place-items-center border border-l-0 border-sv-border bg-white text-sv-primary" onClick={dictate} disabled={requesting} aria-pressed={listening} aria-label={requesting?'Waiting for microphone permission':listening?'Stop Tamil dictation':'Search by voice in Tamil'} title="Search by voice in Tamil">
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0014 0v-1M12 18v4m-4 0h8"/></svg>
     </button>
     {hint && <small role="status" className="absolute right-0 top-full z-20 w-64 rounded bg-white p-2 text-sv-text shadow">{hint}</small>}
@@ -101,12 +121,12 @@ export function TamilSearchMic({onChange}:{onChange:(value:string)=>void}){
 
 export default function TamilNameInput({value,onChange}:{value:string;onChange:(value:string)=>void}){
   const id=useId();
-  const {dictate,listening,hint}=useTamilDictation(onChange);
+  const {dictate,listening,requesting,hint}=useTamilDictation(onChange);
   return <div className="sv-form-row [&_small]:text-sv-muted sm:[&_small]:col-start-2 [&_small:empty]:hidden">
     <label className="sv-label" htmlFor={id}>CUSTOMER NAME</label>
     <div className="relative [&_input]:pr-10 [&_button]:absolute [&_button]:inset-y-px [&_button]:right-px [&_button]:grid [&_button]:w-9 [&_button]:place-items-center [&_button]:text-sv-primary">
       <input className="sv-field" id={id} required lang="ta-IN" value={value} onChange={event=>onChange(event.target.value)}/>
-      <button type="button" onClick={dictate} aria-pressed={listening}
+      <button type="button" onClick={dictate} disabled={requesting} aria-pressed={listening}
         aria-label={listening?'Stop Tamil dictation':'Dictate customer name in Tamil'} title="Dictate name in Tamil">
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0014 0v-1M12 18v4m-4 0h8"/>
