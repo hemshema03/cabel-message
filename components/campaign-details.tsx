@@ -2,8 +2,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import toast from "react-hot-toast";
 import CampaignActions from "./campaign-actions";
-import { filterDeliveries, type DeliveryResult } from "@/lib/message-history";
+import { filterDeliveries, notSentDeliveries, orderDeliveries, type DeliveryResult } from "@/lib/message-history";
 type Detail = {
   campaign: { id: string; title: string; status: string; created_at: string };
   rows: DeliveryResult[];
@@ -26,7 +27,40 @@ export default function CampaignDetails({ id }: { id: string }) {
     retry: 1,
   });
   const rows = query.data?.rows ?? [];
-  const filtered = filterDeliveries(rows, search, status, area);
+  const filtered = orderDeliveries(filterDeliveries(rows, search, status, area));
+  const notSent = notSentDeliveries(rows);
+  const [exporting, setExporting] = useState(false);
+  async function exportNotSent() {
+    setExporting(true);
+    try {
+      const ExcelJS = await import("exceljs");
+      const workbook = new ExcelJS.Workbook();
+      const sheet = workbook.addWorksheet("Not sent");
+      sheet.columns = [
+        { header: "Customer ID", key: "customerId", width: 20 },
+        { header: "Customer", key: "name", width: 28 },
+        { header: "CIN", key: "cin", width: 20 },
+        { header: "Phone", key: "phone", width: 20 },
+        { header: "Area", key: "area", width: 25 },
+        { header: "Status", key: "status", width: 18 },
+        { header: "Details", key: "error", width: 50 },
+        { header: "Message", key: "message", width: 60 },
+      ];
+      for (const row of notSent) sheet.addRow({ customerId: row.customers?.customer_code ?? "", name: row.customers?.name ?? "", cin: row.customers?.cin ?? "", phone: row.recipient_phone, area: row.customers?.area ?? "", status: row.status, error: row.last_error ?? "", message: row.rendered_message });
+      sheet.getRow(1).font = { bold: true };
+      const bytes = await workbook.xlsx.writeBuffer();
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `not-sent-${id}.xlsx`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error("Unable to export recipients. Please try again.");
+    } finally {
+      setExporting(false);
+    }
+  }
   const lastPage = Math.max(0, Math.ceil(filtered.length / 50) - 1);
   const current = Math.min(page, lastPage);
   const counts = Object.fromEntries(
@@ -38,8 +72,8 @@ export default function CampaignDetails({ id }: { id: string }) {
       ]),
   );
   return (
-    <section className="sv-panel">
-      <Link className="cursor-pointer text-sv-primary underline underline-offset-2" href="/history">
+    <section className="sv-panel space-y-5 p-4 sm:p-6">
+      <Link className="inline-flex min-h-9 items-center text-sm font-semibold text-sv-primary hover:underline" href="/history">
         ← Back to message history
       </Link>
       {query.isLoading ? (
@@ -54,10 +88,10 @@ export default function CampaignDetails({ id }: { id: string }) {
       ) : (
         query.data && (
           <>
-            <div className="flex flex-wrap items-center gap-2 justify-between border-b border-sv-grid-border pb-2">
-              <div>
-                <h2 className="text-lg font-semibold">{query.data.campaign.title}</h2>
-                <p>
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-sv-grid-border pb-5">
+              <div className="min-w-0 space-y-1">
+                <h2 className="break-words text-xl font-semibold text-sv-text sm:text-2xl">{query.data.campaign.title}</h2>
+                <p className="text-sm text-sv-muted">
                   {new Date(query.data.campaign.created_at).toLocaleString(
                     "en-IN",
                   )}{" "}
@@ -71,28 +105,38 @@ export default function CampaignDetails({ id }: { id: string }) {
                 detail
               />
             </div>
-            <p>
-              {rows.length} recipients · Updated every 10 seconds. Sent means
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-sv-grid-border bg-sv-page p-4">
+              <div><p className="text-sm font-semibold text-sv-text">{rows.length} recipients</p><p className="mt-1 text-xs text-sv-muted">Updates every 10 seconds · Ordered by customer ID</p></div>
+              <button type="button" className="sv-button min-h-10 bg-sv-primary px-4 text-white" disabled={exporting || !notSent.length} onClick={() => void exportNotSent()}>{exporting ? "Preparing Excel…" : `Export not sent (${notSent.length})`}</button>
+            </div>
+            <p className="text-sm leading-relaxed text-sv-muted">
+              Sent means
               WAHA accepted the message; delivered and read are confirmed by
               WhatsApp acknowledgements. Unknown outcomes require review before
               any resend.
             </p>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold">Delivery status</h3>
+              <div className="flex flex-wrap gap-2">
               {Object.entries(counts).map(([state, count]) => (
                 <button
                   key={state}
-                  className="sv-button border-sv-border bg-white text-sv-text text-xs"
+                  className="sv-button min-h-9 border-sv-border bg-white px-3 text-sv-text text-xs capitalize aria-pressed:border-sv-primary aria-pressed:bg-sv-primary aria-pressed:text-white"
                   aria-pressed={status === state}
                   onClick={() => {
                     setStatus(status === state ? "" : state);
                     setPage(0);
                   }}
                 >
-                  {state.toLowerCase()}: {count}
+                  {state.toLowerCase()} <strong>{count}</strong>
                 </button>
               ))}
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 [&>input]:max-w-xs [&>select]:max-w-xs">
+            <div className="rounded-md border border-sv-grid-border bg-sv-page p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Find recipients</h3><span className="text-xs text-sv-muted">Export includes all not-sent recipients, regardless of filters.</span></div>
+              <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(220px,2fr)_minmax(140px,1fr)_minmax(140px,1fr)_auto]">
+              <label className="sv-label">Search
               <input className="sv-field"
                 aria-label="Search recipients"
                 placeholder="Search name, CIN, phone, STB / User ID or message"
@@ -102,6 +146,7 @@ export default function CampaignDetails({ id }: { id: string }) {
                   setPage(0);
                 }}
               />
+              </label>
               <label className="sv-label">
                 Status
                 <select className="sv-field"
@@ -143,7 +188,7 @@ export default function CampaignDetails({ id }: { id: string }) {
                 </select>
               </label>
               <button
-                className="sv-button border-sv-border bg-white text-sv-text"
+                className="sv-button min-h-[39px] w-full border-sv-border bg-white px-4 text-sv-text lg:w-auto"
                 onClick={() => {
                   setSearch("");
                   setStatus("");
@@ -153,11 +198,15 @@ export default function CampaignDetails({ id }: { id: string }) {
               >
                 Clear filters
               </button>
+              </div>
             </div>
-            <div className="min-w-0 max-w-full overflow-auto">
-              <table className="w-full border-separate border-spacing-0">
+            <div className="overflow-hidden rounded-md border border-sv-grid-border">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-4 py-3"><h3 className="font-semibold">Recipients</h3><span className="text-sm text-sv-muted">{filtered.length} of {rows.length} matching</span></div>
+              <div className="min-w-0 max-w-full overflow-auto">
+              <table className="w-full min-w-[850px] border-separate border-spacing-0">
                 <thead className="sticky top-0 z-10 bg-sv-primary text-white [&_tr]:bg-sv-primary">
                   <tr>
+                    <th className="sv-th">Customer ID</th>
                     <th className="sv-th">Customer</th>
                     <th className="sv-th">CIN</th>
                     <th className="sv-th">Phone</th>
@@ -172,9 +221,9 @@ export default function CampaignDetails({ id }: { id: string }) {
                     .slice(current * 50, current * 50 + 50)
                     .map((row) => (
                       <tr key={row.id}>
+                        <td className="sv-td">{row.customers?.customer_code || "—"}</td>
                         <td className="sv-td">
                           <b>{row.customers?.name ?? "Customer"}</b>
-                          <small> {row.customers?.customer_code}</small>
                         </td>
                         <td className="sv-td">{row.customers?.cin || "?"}</td>
                         <td className="sv-td">{row.recipient_phone}</td>
@@ -190,8 +239,8 @@ export default function CampaignDetails({ id }: { id: string }) {
                             : "—"}
                         </td>
                         <td className="sv-td">
-                          <details>
-                            <summary>View message</summary>
+                          <details className="min-w-36">
+                            <summary className="font-medium text-sv-primary">View message</summary>
                             <p className="whitespace-pre-wrap">
                               {row.rendered_message}
                             </p>
@@ -216,6 +265,7 @@ export default function CampaignDetails({ id }: { id: string }) {
                     ))}
                 </tbody>
               </table>
+              </div>
             </div>
             {!filtered.length && (
               <p>
@@ -224,13 +274,13 @@ export default function CampaignDetails({ id }: { id: string }) {
                   : "No recipients were queued for this campaign."}
               </p>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-sv-grid-border bg-white p-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
               <span>
                 {filtered.length} matching recipients of {rows.length}
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <button
-                  className="sv-button border-sv-border bg-white text-sv-text"
+                  className="sv-button min-h-9 border-sv-border bg-white px-3 text-sv-text"
                   disabled={!current}
                   onClick={() => setPage(current - 1)}
                 >
@@ -240,7 +290,7 @@ export default function CampaignDetails({ id }: { id: string }) {
                   Page {current + 1} of {lastPage + 1}
                 </span>
                 <button
-                  className="sv-button border-sv-border bg-white text-sv-text"
+                  className="sv-button min-h-9 border-sv-border bg-white px-3 text-sv-text"
                   disabled={current >= lastPage}
                   onClick={() => setPage(current + 1)}
                 >

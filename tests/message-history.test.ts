@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {canSendCampaign,filterDeliveries,type DeliveryResult} from '../lib/message-history';
+import {canSendCampaign,filterDeliveries,notSentDeliveries,orderDeliveries,type DeliveryResult} from '../lib/message-history';
 import {stopCampaign} from '../lib/stop-campaign';
 
 test('recipient search and filters combine across the whole campaign',()=>{
@@ -10,6 +10,13 @@ test('recipient search and filters combine across the whole campaign',()=>{
  assert.equal(filterDeliveries(rows,'stb-1099','ACCEPTED','North').length,0);
  assert.equal(filterDeliveries(rows,'919876541099','','')[0].id,'1099');
  assert.equal(filterDeliveries(rows,'','','').length,1100);
+});
+test('orders recipients by customer ID and exports only messages not confirmed sent',()=>{
+ const base:DeliveryResult={id:'',status:'',recipient_phone:'',rendered_message:'',last_error:null,sent_at:null,created_at:'',customers:null};
+ const row=(id:string,status:string,customer_code:string|null):DeliveryResult=>({...base,id,status,customers:customer_code?{name:'Customer',customer_code,area:''}:null});
+ const rows=[row('a','FAILED','A10'),row('b','SENT','A2'),row('c','UNKNOWN','A3'),row('d','DELIVERED','A1'),row('e','READ','A4'),row('f','QUEUED',null),row('g','ACCEPTED','A5')];
+ assert.deepEqual(orderDeliveries(rows).map(r=>r.id),['d','b','c','e','g','a','f']);
+ assert.deepEqual(notSentDeliveries(rows).map(r=>r.id),['c','a','f']);
 });
 test('worker sends only active queues, never stopped or deleted campaigns',()=>{
  assert.equal(canSendCampaign('QUEUED'),true);assert.equal(canSendCampaign('RUNNING'),true);
