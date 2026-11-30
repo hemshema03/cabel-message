@@ -214,14 +214,12 @@ function Profile({
   streets: Street[];
   editing: boolean;
   busy: boolean;
-  onSave: (carry?: number) => void;
+  onSave: () => void;
   onClose: () => void;
 }) {
   const change = (key: keyof Form, value: string) =>
     setForm({ ...form, [key]: value });
   const [channelSearch, setChannelSearch] = useState("");
-  const [regenerate, setRegenerate] = useState(false);
-  const [carry, setCarry] = useState("");
   const pickerRef = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     function closeOutside(event: PointerEvent) {
@@ -253,7 +251,7 @@ function Profile({
       className="bg-white"
       onSubmit={(e) => {
         e.preventDefault();
-        onSave(regenerate ? Number(carry) : undefined);
+        onSave();
       }}
     >
       <fieldset disabled={busy} className="min-w-0">
@@ -430,6 +428,10 @@ function Profile({
                       />
                     </label>
                   )}
+                  {section === "Connection details" && <label className="sv-form-row">
+                    Monthly discount (INR)
+                    <input className="sv-field" type="number" min="0" max="9999999999" step="0.01" required value={form.discount} onChange={(event) => change("discount", event.target.value)} />
+                  </label>}
                 </div>
                 {section === "Connection details" && (
                   <>
@@ -509,10 +511,6 @@ function Profile({
                         <p>Create channels in Masters to assign them here.</p>
                       )}
                     </details>
-                    <label className="sv-form-row">
-                      Monthly discount (INR)
-                      <input className="sv-field" type="number" min="0" max="9999999999" step="0.01" required value={form.discount} onChange={(event) => change("discount", event.target.value)} />
-                    </label>
                     <p aria-live="polite">
                       <strong>
                         Monthly rent{" "}
@@ -524,14 +522,6 @@ function Profile({
                       {currency.format(Number(form.monthly_rent))} base +{" "}
                       {currency.format(channelFee)} add-ons − {currency.format(Number(form.discount || 0))} discount
                     </p>
-                    {editing && <div className="rounded-sv border border-sv-border p-3">
-                      <label className="flex items-center gap-2"><input type="checkbox" checked={regenerate} onChange={(event) => setRegenerate(event.target.checked)} /> Regenerate outstanding amount</label>
-                      {regenerate && <div className="mt-2 space-y-2">
-                        <p>This replaces the current outstanding amount with the previous unpaid amount you enter plus one discounted monthly charge. Enter 0 if nothing remains from before this month.</p>
-                        <label className="sv-form-row">Previous unpaid amount (INR)<input className="sv-field" type="number" min="0" max="9999999999" step="0.01" required value={carry} onChange={(event) => setCarry(event.target.value)} /></label>
-                        {carry !== "" && <p>New outstanding: <strong>{currency.format(Number(carry) + monthlyRent(form.monthly_rent, channelFee, form.discount))}</strong></p>}
-                      </div>}
-                    </div>}
                   </>
                 )}
               </section>
@@ -1115,8 +1105,8 @@ export default function CustomerAccounts({
             busy={busy}
             setForm={(form) => setEditor({ ...editor, form })}
             onClose={() => setEditor(null)}
-            onSave={(carry) =>
-              save({ action: "save", ...editor, ...(carry !== undefined ? { regenerate: { carry, expected: Number(editor.form.balance) } } : {}) }, () => setEditor(null))
+            onSave={() =>
+              save({ action: "save", ...editor }, () => setEditor(null))
             }
           />
         </Popup>
