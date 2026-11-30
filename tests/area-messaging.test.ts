@@ -16,3 +16,17 @@ test('never silently truncates an oversized audience or returns partial results 
  await assert.rejects(readAllPages(async offset=>{if(offset)throw new Error('Database unavailable');return Array(100).fill('customer');}),/Database unavailable/);
  assert.deepEqual(await readAllPages(async()=>[]),[]);
 });
+test('reads later pages concurrently in order and ignores failures beyond the final page',async()=>{
+ const source=Array.from({length:250},(_,id)=>id);
+ let active=0,maxActive=0;
+ const rows=await readAllPages(async offset=>{
+  active++;maxActive=Math.max(active,maxActive);
+  try{
+   await new Promise(resolve=>setTimeout(resolve,5));
+   if(offset>=300)throw Error('Unused page');
+   return source.slice(offset,offset+100);
+  }finally{active--;}
+ });
+ assert.deepEqual(rows,source);
+ assert.equal(maxActive,4);
+});

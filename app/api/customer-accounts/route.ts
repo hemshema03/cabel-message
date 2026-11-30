@@ -1,4 +1,3 @@
-import ExcelJS from 'exceljs';
 import {z} from 'zod';
 import {authorized} from '@/lib/db';
 import {readAllPages} from '@/lib/area-messaging';
@@ -11,20 +10,22 @@ function failure(e:unknown){
 export async function GET(){
   try{
     const db=await authorized();
-    const accrued=await db.rpc('accrue_customer_bills');
-    if(accrued.error)throw accrued.error;
-    const accounts=await readAllPages(async offset=>{
+    const accountsPromise=(async()=>{
+      const accrued=await db.rpc('accrue_customer_bills');
+      if(accrued.error)throw accrued.error;
+      return readAllPages(async offset=>{
       const r=await db.from('customers').select('id,customer_code,name,area,cin,phone,profile,monthly_rent,channel_fee,balance,discount,is_active,opted_out').order('customer_code').range(offset,offset+99);
       if(r.error)throw r.error;
       return r.data??[];
-    },100000);
-    const masters=await readAllPages(async offset=>{
+      },100000);
+    })();
+    const mastersPromise=readAllPages(async offset=>{
       const r=await db.from('customer_master').select('name,kind,amount').order('kind').order('name').range(offset,offset+99);
       if(r.error)throw r.error;
       return r.data??[];
     });
     let streetsAvailable=true;
-    const streets=await readAllPages(async offset=>{
+    const streetsPromise=readAllPages(async offset=>{
       const result=await db.from('street_master').select('id,name,area,city')
         .order('name').order('area').order('city').order('id').range(offset,offset+99);
       if(result.error?.code==='PGRST205' || result.error?.code==='42P01'){
@@ -34,6 +35,7 @@ export async function GET(){
       if(result.error)throw result.error;
       return result.data??[];
     });
+    const [accounts,masters,streets]=await Promise.all([accountsPromise,mastersPromise,streetsPromise]);
     return Response.json({accounts,masters,streets,streetsAvailable},{headers:{'Cache-Control':'no-store'}});
   }catch(e){return failure(e)}
 }
@@ -43,6 +45,7 @@ export async function POST(req:Request){
     if(req.headers.get('content-type')?.includes('multipart/form-data')){
       const file=(await req.formData()).get('file');
       if(!(file instanceof File)||file.size>5000000)throw Error('Choose an Excel workbook under 5 MB.');
+      const ExcelJS=await import('exceljs');
       const book=new ExcelJS.Workbook();
       await book.xlsx.load(await file.arrayBuffer());
       const sheet=book.worksheets[0];

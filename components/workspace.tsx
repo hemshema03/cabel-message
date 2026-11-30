@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import CustomerAccounts from "./customer-accounts";
+import CustomerAccounts, { customerAccountsRequest } from "./customer-accounts";
 import CampaignDetails from "./campaign-details";
 import CampaignActions from "./campaign-actions";
 import DefaultImageSettings from "./default-image-settings";
@@ -98,6 +98,7 @@ function Panel({ panel, campaignId }: { panel: string; campaignId?: string }) {
   }, [menuOpen]);
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [refreshingCustomers, setRefreshingCustomers] = useState(false);
   const [error, setError] = useState("");
   const path =
     panel === "unpaid" ? "bills" : panel === "history" ? "campaigns" : panel;
@@ -116,6 +117,18 @@ function Panel({ panel, campaignId }: { panel: string; campaignId?: string }) {
   });
   const ready = connection.data?.status === "WORKING";
   const rows: Row[] = Array.isArray(query.data) ? query.data : [];
+  async function refreshCustomers() {
+    setRefreshingCustomers(true);
+    try {
+      await cache.invalidateQueries({ queryKey: ["customer-accounts"], exact: true, refetchType: "none" });
+      await cache.fetchQuery({ queryKey: ["customer-accounts"], queryFn: () => customerAccountsRequest(), staleTime: 0 });
+      toast.success("Customers refreshed.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to refresh customers.");
+    } finally {
+      setRefreshingCustomers(false);
+    }
+  }
   async function action(work: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -192,7 +205,7 @@ function Panel({ panel, campaignId }: { panel: string; campaignId?: string }) {
               ? "WhatsApp connected"
               : "WhatsApp needs attention"}
         </Link>
-        {panel === "accounts" && <button type="button" className="ml-auto grid size-11 place-items-center text-white md:hidden" aria-label="Refresh customers" title="Refresh customers" onClick={() => void cache.refetchQueries({ queryKey: ["customer-accounts"], exact: true, type: "active" })}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 11.8-2L20 12M4 12l2.7 5a7 7 0 0 0 11.8-2"/></svg></button>}
+        {panel === "accounts" && <button type="button" className="ml-auto grid size-11 place-items-center text-white md:hidden" aria-label={refreshingCustomers ? "Refreshing customers" : "Refresh customers"} title="Refresh customers" disabled={refreshingCustomers} onClick={() => void refreshCustomers()}><svg className={refreshingCustomers ? "motion-safe:animate-spin" : undefined} aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 11.8-2L20 12M4 12l2.7 5a7 7 0 0 0 11.8-2"/></svg></button>}
         <span
           className="hidden border-l border-white/30 pl-4 lg:block"
           title="Secure account"

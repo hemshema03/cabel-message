@@ -177,7 +177,7 @@ function monthlyRent(base: string | number, channelFee: number, discount: string
   );
 }
 const idOrder = new Intl.Collator("en-IN", { numeric: true });
-async function request(payload?: unknown) {
+export async function customerAccountsRequest(payload?: unknown) {
   const upload = payload instanceof FormData;
   const response = await fetch(
     "/api/customer-accounts",
@@ -571,7 +571,7 @@ export default function CustomerAccounts({
   const cache = useQueryClient();
   const query = useQuery<Directory>({
     queryKey: ["customer-accounts"],
-    queryFn: () => request(),
+    queryFn: () => customerAccountsRequest(),
     enabled: !masterPage || category !== null,
     retry: false,
   });
@@ -594,14 +594,15 @@ export default function CustomerAccounts({
   const [pricedEdit, setPricedEdit] = useState<{ original: string; name: string; amount: string } | null>(null);
 
   const [error, setError] = useState("");
+  const invalidateCustomerData = () => cache.invalidateQueries({ predicate: (query) => ["customer-accounts", "unpaid-accounts", "collection-agents", "campaign-details"].includes(String(query.queryKey[0])) });
   async function save(payload: unknown, done?: () => void) {
     setBusy(true);
     setError("");
     try {
-      const result = await request(payload);
+      const result = await customerAccountsRequest(payload);
       done?.();
       toast.success(result.message);
-      await cache.invalidateQueries();
+      await invalidateCustomerData();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to save.");
     } finally {
@@ -817,7 +818,7 @@ export default function CustomerAccounts({
       }
       for (const [balance, ids] of groups) {
         for (let i = 0; i < ids.length; i += 100) {
-          const result = await request({
+          const result = await customerAccountsRequest({
             action: "batch-paid",
             ids: ids.slice(i, i + 100),
             balance,
@@ -840,7 +841,7 @@ export default function CustomerAccounts({
       setSelected((ids) => ids.filter((id) => !paid.has(id)));
       setCompose(false);
       try {
-        await cache.invalidateQueries();
+        await invalidateCustomerData();
       } finally {
         setBusy(false);
       }
@@ -1317,7 +1318,7 @@ export default function CustomerAccounts({
                   setPage(0);
                 }}
               >
-                {[50, 100, 500, 1000].map((size) => (
+                {[50, 100, 500, 1000 ,10000].map((size) => (
                   <option key={size} value={size}>
                     {size}
                   </option>
