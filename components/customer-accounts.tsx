@@ -1179,7 +1179,21 @@ export default function CustomerAccounts({
         className="space-y-1.5 bg-sv-page"
         aria-label="Customer directory controls"
       >
-        <div className="flex gap-2 md:hidden"><button type="button" className="min-h-11 rounded bg-[#a82360] px-3 text-white" onClick={() => setMobileTools(!mobileTools)} aria-expanded={mobileTools}>Actions</button><button type="button" className="min-h-11 rounded bg-[#a82360] px-3 text-white" onClick={() => { setDraftDescending(descending); setDraft({ ...filters }); }}>Filters{terms.length > 0 && ` (${terms.length})`}</button><button type="button" className="min-h-11 rounded bg-white px-3" onClick={() => void query.refetch()}>Refresh</button></div>
+        <div className="grid grid-cols-4 gap-1 md:hidden">
+          <button type="button" className="min-h-11 rounded bg-[#a82360] px-1 text-xs font-semibold text-white" onClick={() => setMobileTools(!mobileTools)} aria-expanded={mobileTools}>Actions</button>
+          <button type="button" className="min-h-11 rounded bg-[#a82360] px-1 text-xs font-semibold text-white" onClick={() => { setDraftDescending(descending); setDraft({ ...filters }); }}>Filters{terms.length > 0 && ` (${terms.length})`}</button>
+          <details className="relative min-w-0">
+            <summary className="flex min-h-11 list-none items-center justify-center rounded border border-sv-border bg-white px-1 text-xs font-semibold">Page {current + 1}/{last + 1} <span aria-hidden="true" className="ml-1">▾</span></summary>
+            <div className="absolute right-0 top-full z-30 mt-1 w-52 rounded border border-sv-border bg-white p-3 shadow-lg">
+              <label className="sv-label">Rows per page<select className="sv-field mt-1" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(0); }}>{[50,100,500,1000].map(size => <option key={size} value={size}>{size}</option>)}</select></label>
+              <div className="mt-3 flex items-center justify-between gap-2"><button type="button" className="min-h-11 rounded border border-sv-border px-2 disabled:opacity-50" disabled={!current} onClick={() => setPage(current - 1)} aria-label="Previous page">‹</button><span className="text-xs">{current + 1} of {last + 1}</span><button type="button" className="min-h-11 rounded border border-sv-border px-2 disabled:opacity-50" disabled={current >= last} onClick={() => setPage(current + 1)} aria-label="Next page">›</button></div>
+            </div>
+          </details>
+          <details className="relative min-w-0">
+            <summary className="flex min-h-11 list-none items-center justify-center rounded border border-sv-border bg-white px-1 text-xs font-semibold">Columns <span aria-hidden="true" className="ml-1">▾</span></summary>
+            <div className="absolute right-0 top-full z-30 mt-1 max-h-[50dvh] w-56 overflow-auto rounded border border-sv-border bg-white p-3 shadow-lg"><p className="mb-2 text-xs text-sv-muted">Columns apply to the table, export and print.</p><fieldset><legend>Columns to display</legend>{configurableColumns.map(([key,label]) => <label className="flex min-h-9 items-center gap-2" key={key}><input type="checkbox" checked={shown.includes(key)} disabled={shown.length === 1 && shown[0] === key} onChange={(event) => showColumns(event.target.checked ? [...shown,key] : shown.filter(value => value !== key))} />{label}</label>)}</fieldset><button type="button" className="sv-button border-sv-border bg-white text-sv-text text-xs" onClick={() => showColumns(columnKeys)}>Show all columns</button></div>
+          </details>
+        </div>
         <div className={`flex flex-wrap items-center gap-2 justify-between ${mobileTools ? "" : "max-md:hidden"}`}>
           <div className="flex flex-wrap items-center gap-1">
             <button type="button" className="sv-button bg-sv-blue text-white" onClick={exportCustomers} disabled={!filtered.length}>Export Excel</button>
@@ -1272,7 +1286,7 @@ export default function CustomerAccounts({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1 max-md:hidden">
           <button
             className="sv-button bg-sv-primary text-white max-md:hidden"
             onClick={() => { setDraftDescending(descending); setDraft({ ...filters }); }}
@@ -1330,7 +1344,7 @@ export default function CustomerAccounts({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-semibold max-md:hidden">All customers</h1>
-          <details className="relative [&_summary]:rounded-sv [&_summary]:border [&_summary]:border-sv-border [&_summary]:bg-white [&_summary]:px-2 [&_summary]:py-1 [&_label]:flex [&_label]:items-center [&_label]:gap-2 [&_label]:py-1">
+          <details className="relative max-md:hidden [&_summary]:rounded-sv [&_summary]:border [&_summary]:border-sv-border [&_summary]:bg-white [&_summary]:px-2 [&_summary]:py-1 [&_label]:flex [&_label]:items-center [&_label]:gap-2 [&_label]:py-1">
             <summary>Columns</summary>
             <div className="absolute left-0 top-full z-30 max-h-[50dvh] w-56 overflow-auto border border-sv-border bg-white p-3">
               <fieldset>
