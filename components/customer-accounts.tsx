@@ -169,6 +169,8 @@ type Directory = {
 const currency = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
 });
 function monthlyRent(base: string | number, channelFee: number, discount: string | number = 0) {
   return (
@@ -783,6 +785,9 @@ export default function CustomerAccounts({
   const last = Math.max(0, Math.ceil(filtered.length / pageSize) - 1);
   const current = Math.min(page, last);
   const visible = filtered.slice(current * pageSize, (current + 1) * pageSize);
+  const selectedSet = new Set(selected);
+  const selectedMatching = filtered.filter((row) => selectedSet.has(row.id)).length;
+  const allMatchingSelected = filtered.length > 0 && selectedMatching === filtered.length;
   const eligible = (r: Account) => r.is_active && !r.opted_out && !!r.phone;
   const chosen = accounts.filter((r) => selected.includes(r.id) && eligible(r));
   const payable = accounts.filter(
@@ -1235,29 +1240,6 @@ export default function CustomerAccounts({
                 }}
               />
             </label>
-            <button
-              className="sv-button bg-sv-green text-white"
-              onClick={() => {
-                setSelected([
-                  ...new Set([...selected, ...filtered.map((r) => r.id)]),
-                ]);
-                setCompose(false);
-              }}
-              title="Select all matching customers"
-            >
-              Select all
-            </button>
-            <button
-              className="sv-button bg-sv-sidebar text-white"
-              disabled={!selected.length}
-              onClick={() => {
-                setSelected([]);
-                setCompose(false);
-              }}
-              title="Clear the entire selection"
-            >
-              Deselect all
-            </button>
           </div>
           <div
             className="flex flex-wrap items-center gap-1"
@@ -1425,7 +1407,10 @@ export default function CustomerAccounts({
             <thead className="sticky top-0 z-10 bg-sv-primary text-white [&_tr]:bg-sv-primary">
               <tr>
                 <th className="sv-th" scope="col">
-                  Select
+                  <label className="inline-flex items-center justify-center gap-2">
+                    <input type="checkbox" className="size-4 accent-sv-primary" aria-label="Select all matching customers; uncheck to clear selection" ref={(input) => { if (input) input.indeterminate = !allMatchingSelected && selected.length > 0; }} checked={allMatchingSelected} disabled={busy || (!filtered.length && !selected.length)} onChange={(event) => { setCompose(false); setSelected(event.target.checked && filtered.length ? [...new Set([...selected, ...filtered.map((row) => row.id)])] : []); }} />
+                    Select
+                  </label>
                 </th>
                 {optionalColumns
                   .filter(([key]) => shown.includes(key))

@@ -91,7 +91,7 @@ function useTamilDictation(onChange:(value:string)=>void,search=false){
 
 export function TamilSearchMic({onChange}:{onChange:(value:string)=>void}){
   const {dictate,listening,hint}=useTamilDictation(onChange,true);
-  return <div className="relative md:hidden">
+  return <div className="relative shrink-0">
     <button type="button" className="grid h-9 w-11 place-items-center border border-l-0 border-sv-border bg-white text-sv-primary" onClick={dictate} aria-pressed={listening} aria-label={listening?'Stop Tamil dictation':'Search by voice in Tamil'} title="Search by voice in Tamil">
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0014 0v-1M12 18v4m-4 0h8"/></svg>
     </button>
