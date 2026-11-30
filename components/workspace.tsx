@@ -2,7 +2,7 @@
 import toast from "react-hot-toast";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import CustomerAccounts from "./customer-accounts";
 import CampaignDetails from "./campaign-details";
@@ -76,6 +76,26 @@ function Panel({ panel, campaignId }: { panel: string; campaignId?: string }) {
   const router = useRouter();
   const cache = useQueryClient();
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const previous = document.body.style.overflow;
+    if (window.matchMedia("(max-width: 767px)").matches) { document.body.style.overflow = "hidden"; menu.current?.querySelector<HTMLAnchorElement>("a")?.focus(); }
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { setMenuOpen(false); menuButton.current?.focus(); }
+      if (event.key === "Tab" && window.matchMedia("(max-width: 767px)").matches) {
+        const links = menu.current?.querySelectorAll<HTMLAnchorElement>("a[href]");
+        if (!links?.length) return;
+        if (event.shiftKey && document.activeElement === links[0]) { event.preventDefault(); links[links.length - 1].focus(); }
+        else if (!event.shiftKey && document.activeElement === links[links.length - 1]) { event.preventDefault(); links[0].focus(); }
+      }
+    };
+    const resize = () => { if (window.matchMedia("(min-width: 768px)").matches) setMenuOpen(false); };
+    document.addEventListener("keydown", close);
+    window.addEventListener("resize", resize);
+    return () => { document.body.style.overflow = previous; document.removeEventListener("keydown", close); window.removeEventListener("resize", resize); };
+  }, [menuOpen]);
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -122,7 +142,7 @@ function Panel({ panel, campaignId }: { panel: string; campaignId?: string }) {
       </a>
       <header className="fixed inset-x-0 top-0 z-30 flex h-sv-header items-center gap-3 bg-sv-primary pr-3 text-white md:gap-5 md:pr-[30px]">
         <Link
-          className="flex h-sv-header w-28 shrink-0 items-center justify-center gap-2 bg-sv-sidebar-active text-white md:w-sv-sidebar"
+          className="hidden h-sv-header w-28 shrink-0 items-center justify-center gap-2 bg-sv-sidebar-active text-white md:flex md:w-sv-sidebar"
           href="/accounts"
         >
           <span
@@ -138,7 +158,8 @@ function Panel({ panel, campaignId }: { panel: string; campaignId?: string }) {
         </Link>
         <button
           type="button"
-          className="p-1 md:hidden"
+          ref={menuButton}
+          className="ml-2 grid size-11 place-items-center text-2xl md:hidden"
           aria-controls="main-nav"
           aria-expanded={menuOpen}
           aria-label="Toggle navigation"
@@ -146,6 +167,7 @@ function Panel({ panel, campaignId }: { panel: string; campaignId?: string }) {
         >
           &#9776;
         </button>
+        <span className="text-[21px] font-semibold md:hidden">{panel === "accounts" ? "Customers" : titles[panel]}</span>
         <Link
           href="/accounts"
           aria-label="Home"
@@ -154,7 +176,7 @@ function Panel({ panel, campaignId }: { panel: string; campaignId?: string }) {
           &#8962;
         </Link>
         <Link
-          className="ml-auto inline-flex items-center gap-2 text-xs sm:text-sm"
+          className="ml-auto inline-flex items-center gap-2 text-xs max-md:text-[0px] sm:text-sm"
           href="/settings"
         >
           <i
@@ -177,10 +199,13 @@ function Panel({ panel, campaignId }: { panel: string; campaignId?: string }) {
           Operator workspace
         </span>
       </header>
+      {menuOpen && <button type="button" aria-label="Close navigation" className="fixed inset-0 z-40 bg-black/50 md:hidden" onClick={() => { setMenuOpen(false); menuButton.current?.focus(); }} />}
       <aside
         id="main-nav"
-        className={`fixed bottom-0 left-0 top-sv-header z-30 w-sv-sidebar overflow-y-auto bg-sv-sidebar pt-3 text-sm md:block ${menuOpen ? "block" : "hidden"}`}
+        ref={menu}
+        className={`fixed bottom-0 left-0 top-0 z-50 w-[85vw] max-w-80 overflow-y-auto bg-white text-sm shadow-xl md:top-sv-header md:z-30 md:block md:w-sv-sidebar md:max-w-none md:bg-sv-sidebar md:pt-3 md:shadow-none ${menuOpen ? "block" : "hidden"}`}
       >
+        <div className="bg-gradient-to-br from-[#a82360] to-[#ef1261] px-5 py-7 text-white md:hidden"><div className="mb-3 grid size-14 place-items-center rounded-full bg-white/25 text-2xl">C</div><strong className="text-lg">Cable</strong><p>Operator workspace</p></div>
         <nav aria-label="Main navigation">
           {nav.map(([href, title, icon]) => (
             <Link
@@ -188,9 +213,10 @@ function Panel({ panel, campaignId }: { panel: string; campaignId?: string }) {
               href={"/" + href}
               className={
                 panel === href
-                  ? "flex h-[47px] items-center gap-3 bg-sv-sidebar-active px-5 text-white"
-                  : "flex h-[47px] items-center gap-3 px-5 text-gray-200 hover:bg-sv-sidebar-sub"
+                  ? "flex h-[58px] items-center gap-3 bg-[#fce7ef] px-5 text-[#a82360] md:h-[47px] md:bg-sv-sidebar-active md:text-white"
+                  : "flex h-[58px] items-center gap-3 px-5 text-gray-700 hover:bg-gray-100 md:h-[47px] md:text-gray-200 md:hover:bg-sv-sidebar-sub"
               }
+              onClick={() => setMenuOpen(false)}
               aria-current={panel === href ? "page" : undefined}
             >
               <span className="w-4 text-center text-base" aria-hidden="true">
@@ -203,9 +229,9 @@ function Panel({ panel, campaignId }: { panel: string; campaignId?: string }) {
         </nav>
       </aside>
       <div className="min-w-0 pt-sv-header md:pl-sv-sidebar">
-        <main id="main" className="min-w-0 space-y-3 px-3 py-4 lg:px-[30px]">
+        <main id="main" className="min-w-0 space-y-3 px-3 py-4 max-md:bg-[#d7dfec] max-md:pb-24 lg:px-[30px]">
           {panel !== "accounts" && (
-            <h1 className="mb-3 text-2xl font-semibold">
+            <h1 className="mb-3 text-2xl font-semibold max-md:hidden">
               {titles[panel] ?? "Page not found"}
             </h1>
           )}

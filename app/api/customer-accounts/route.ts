@@ -14,7 +14,7 @@ export async function GET(){
     const accrued=await db.rpc('accrue_customer_bills');
     if(accrued.error)throw accrued.error;
     const accounts=await readAllPages(async offset=>{
-      const r=await db.from('customers').select('id,customer_code,name,area,cin,phone,profile,monthly_rent,channel_fee,balance,is_active,opted_out').order('customer_code').range(offset,offset+99);
+      const r=await db.from('customers').select('id,customer_code,name,area,cin,phone,profile,monthly_rent,channel_fee,balance,discount,is_active,opted_out').order('customer_code').range(offset,offset+99);
       if(r.error)throw r.error;
       return r.data??[];
     },100000);
@@ -84,7 +84,25 @@ export async function POST(req:Request){
       if(paid.error)throw paid.error;
       return Response.json({paid:paid.data.map(row=>row.id)});
     }
-    if(body.action==='master'){
+    if(body.action==='edit-priced-master' || body.action==='delete-priced-master'){
+      const base=z.object({kind:z.enum(['plan','channel']),oldName:z.string().min(1).max(200)}).parse(body);
+      if(body.action==='edit-priced-master'){
+        const values=z.object({name:z.string().trim().min(1).max(200),amount:z.number().finite().min(0).max(9999999999).multipleOf(.01)}).parse(body);
+        const result=await db.rpc('edit_priced_master',{master_kind:base.kind,old_name:base.oldName,new_name:values.name,new_amount:values.amount});
+        if(result.error?.code==='23505')throw Error('An item with this name already exists.');
+        if(result.error)throw result.error;
+        return Response.json({message:'Master updated.'});
+      }
+      const result=await db.rpc('delete_priced_master',{master_kind:base.kind,old_name:base.oldName});
+      if(result.error)throw result.error;
+      return Response.json({message:'Master deleted.'});
+    }else if(body.action==='rename-agent'){
+      const {oldName,newName}=z.object({oldName:z.string().min(1).max(200),newName:z.string().trim().min(1).max(200)}).parse(body);
+      const result=await db.rpc('rename_collection_agent',{old_name:oldName,new_name:newName});
+      if(result.error?.code==='23505')throw Error('A collection agent with this name already exists.');
+      if(result.error)throw result.error;
+      return Response.json({message:'Collection agent updated.'});
+    }else if(body.action==='master'){
       const item=z.object({kind:z.enum(['plan','channel','agent']),name:z.string().trim().min(1).max(200),amount:z.coerce.number().min(0).max(9999999999).multipleOf(.01)}).parse(body);
       const r=await db.from('customer_master').insert(item);
       if(r.error)throw r.error;
@@ -99,7 +117,10 @@ export async function POST(req:Request){
         customer.area=street.data.area;
         customer.profile.city=street.data.city;
       }
-      const r=await db.rpc('save_customer_profiles',{entries:[customer],editing:body.id?z.string().uuid().parse(body.id):null});
+      const editing=body.id?z.string().uuid().parse(body.id):null;
+      const regenerate=body.regenerate ? z.object({carry:z.number().finite().min(0).max(9999999999).multipleOf(.01),expected:z.number().finite().multipleOf(.01)}).parse(body.regenerate) : null;
+      if(regenerate && !editing)throw Error('Save the customer before regenerating the outstanding amount.');
+      const r=regenerate ? await db.rpc('regenerate_customer_profile',{entry:customer,account:editing,carry:regenerate.carry,expected:regenerate.expected}) : await db.rpc('save_customer_profiles',{entries:[customer],editing});
       if(r.error)throw r.error;
       if(!r.data)throw Error('Customer ID already exists or the profile was removed.');
       return Response.json({message:body.id?'Customer details updated.':'Customer added.'});

@@ -29,7 +29,7 @@ export default function AgentMessaging({ ready }: { ready: boolean }) {
       <section className="sv-panel">
         <div className="flex flex-wrap items-center gap-2 items-end">
           <label className="sv-label w-full sm:max-w-md">
-            <span>Choose collection agent</span>
+            <span>Choose customers</span>
             
             <select className="sv-field"
               disabled={busy || agents.isLoading}
@@ -41,7 +41,7 @@ export default function AgentMessaging({ ready }: { ready: boolean }) {
               }}
             >
               <option value="">
-                {agents.isLoading ? "Loading agents…" : "Select a collection agent"}
+                All customers
               </option>
               {agents.data?.map((a) => (
                 <option key={a} value={a}>
@@ -52,15 +52,15 @@ export default function AgentMessaging({ ready }: { ready: boolean }) {
           </label>
           <button
             className="sv-button bg-sv-primary text-white"
-            disabled={!agent || busy}
+            disabled={busy}
             onClick={async () => {
               setBusy(true);
               setAudience(null);
               setError("");
               try {
-                const params = new URLSearchParams({ agent });
+                const params = new URLSearchParams(agent ? { agent } : {});
                 const rows = await get<Recipient[]>(
-                  "agent-recipients?" + params,
+                  "announcement-recipients?" + params,
                 );
                 setAudience({ agent, rows });
               } catch (e) {
@@ -83,7 +83,7 @@ export default function AgentMessaging({ ready }: { ready: boolean }) {
         )}
         {agents.data?.length === 0 && (
           <p>
-            No collection agents found. Add one in Masters to get started.
+            No collection agents found. You can still select all customers.
           </p>
         )}
         {error && (
@@ -93,7 +93,7 @@ export default function AgentMessaging({ ready }: { ready: boolean }) {
         )}
         {audience && !audience.rows.length && (
           <p className="border-l-4 border-sv-yellow bg-amber-50 px-3 py-2 text-amber-950">
-            No eligible customers are assigned to {audience.agent}.
+            {audience.agent ? `No customers are assigned to ${audience.agent}.` : "No customers found."}
           </p>
         )}
       </section>
@@ -104,6 +104,7 @@ export default function AgentMessaging({ ready }: { ready: boolean }) {
           unpaid={false}
           ready={ready}
           targetAgent={audience.agent}
+          announcement
         />
       )}
     </>

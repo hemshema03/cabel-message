@@ -48,6 +48,18 @@ if(route==='agent-recipients'&&req.method==='GET'){
  });
  return Response.json(rows.filter(row=>/^[1-9]\d{10,14}$/.test(row.phone)));
 }
+if(route==='announcement-recipients'&&req.method==='GET'){
+ const agent=url.searchParams.get('agent');
+ const selectedAgent=agent ? z.string().trim().min(1).max(1000).parse(agent) : null;
+ const rows=await readAllPages(async offset=>{
+  let query=db.from('customers').select('id,customer_code,name,cin,phone,area,is_active,opted_out,profile').order('customer_code').order('id').range(offset,offset+99);
+  if(selectedAgent)query=query.eq('profile->>agent',selectedAgent);
+  const {data,error}=await query;
+  if(error)throw error;
+  return data??[];
+ },100000);
+ return Response.json(rows,{headers:{'Cache-Control':'no-store'}});
+}
 if(route==='unpaid/accounts'&&req.method==='GET'){
  const accrued=await db.rpc('accrue_customer_bills');
  if(accrued.error)throw accrued.error;

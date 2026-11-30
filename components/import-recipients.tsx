@@ -44,6 +44,7 @@ export default function ImportRecipients({
   targetAgent,
   directory = false,
   accountBalances = false,
+  announcement = false,
 }: {
   rows: Recipient[];
   unpaid: boolean;
@@ -51,8 +52,9 @@ export default function ImportRecipients({
   targetAgent?: string;
   directory?: boolean;
   accountBalances?: boolean;
+  announcement?: boolean;
 }) {
-  const canSelect = (r: Recipient) => eligible(r, unpaid) && (!accountBalances || /^[1-9]\d{10,14}$/.test(r.phone));
+  const canSelect = (r: Recipient) => eligible(r, unpaid) && (!(accountBalances || announcement) || /^[1-9]\d{10,14}$/.test(r.phone));
   const [selected, setSelected] = useState(() =>
     accountBalances ? [] : rows.filter(canSelect).map((r) => r.id),
   );
@@ -127,6 +129,8 @@ export default function ImportRecipients({
             ? "Customers with an outstanding balance"
           : targetAgent
             ? `Choose recipients assigned to ${targetAgent}`
+            : announcement
+              ? "Choose customers for your announcement"
             : directory
               ? "Selected customers"
               : "Your file is saved. Choose your recipients."}
@@ -166,13 +170,13 @@ export default function ImportRecipients({
               {recipients.length} of {rows.length} selected
             </b>
           </div>
-          {accountBalances && recipients.length > 10000 && <p role="alert">Select up to 10,000 customers per message campaign.</p>}
+          {recipients.length > 10000 && <p role="alert">Select up to 10,000 customers per message campaign.</p>}
           <div className="min-w-0 max-w-full overflow-auto max-h-[60dvh]">
             <table className="w-full border-separate border-spacing-0">
               <thead className="sticky top-0 z-10 bg-sv-primary text-white [&_tr]:bg-sv-primary">
                 <tr>
                   <th className="sv-th">Send</th>
-                  {accountBalances && <th className="sv-th">Customer ID</th>}
+                  {(accountBalances || announcement) && <th className="sv-th">Customer ID</th>}
                   <th className="sv-th">Customer</th>
                   <th className="sv-th">CIN</th>
                   <th className="sv-th">Phone</th>
@@ -198,7 +202,7 @@ export default function ImportRecipients({
                         }
                       />
                     </td>
-                    {accountBalances && <td className="sv-td">{r.customer_code}</td>}
+                    {(accountBalances || announcement) && <td className="sv-td">{r.customer_code}</td>}
                     <td className="sv-td">{r.name}</td>
                     <td className="sv-td">{r.cin || "?"}</td>
                     <td className="sv-td">{r.phone}</td>
@@ -210,7 +214,7 @@ export default function ImportRecipients({
                           ? "Opted out"
                           : !r.is_active
                             ? "Inactive"
-                            : accountBalances ? "Invalid or missing phone" : "No unpaid balance"}
+                            : accountBalances || announcement ? "Invalid or missing phone" : "No unpaid balance"}
                     </td>
                   </tr>
                 ))}
@@ -264,7 +268,7 @@ export default function ImportRecipients({
                 imageLoading ||
                 !!imageError ||
                 !recipients.length ||
-                (accountBalances && recipients.length > 10000) ||
+                recipients.length > 10000 ||
                 !template.trim()
               }
               onClick={() => setReview(true)}
