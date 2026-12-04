@@ -96,7 +96,9 @@ function Popup({
     <dialog
       ref={ref}
       className={
-        title === "Edit customer"
+        title === "Customer details"
+          ? "sv-dialog w-[calc(100%-28px)] max-w-[380px] max-h-[90dvh] overflow-y-auto rounded-lg border-0 bg-[#fafafa] shadow-xl"
+          : title === "Edit customer"
           ? "sv-dialog w-[calc(100%-16px)] border-sv-edit-header max-md:inset-0 max-md:m-0 max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:border-0 lg:w-[84%]"
           : title === "Advanced Filter"
             ? "sv-dialog w-[calc(100%-20px)] border-sv-primary my-1 max-md:inset-y-0 max-md:right-0 max-md:left-auto max-md:my-0 max-md:h-dvh max-md:max-h-dvh max-md:w-[85%] max-md:border-0"
@@ -110,14 +112,18 @@ function Popup({
     >
       <header
         className={
-          title === "Edit customer"
+          title === "Customer details"
+            ? "absolute right-1 top-1 z-20 text-slate-500"
+            : title === "Edit customer"
             ? "sticky top-0 z-20 flex h-[54px] items-center justify-between bg-sv-edit-header px-4 text-white max-md:bg-[#a82360]"
             : "sticky top-0 z-20 flex items-center justify-between bg-sv-primary px-5 text-white"
         }
       >
         <h2
           className={
-            title === "Advanced Filter"
+            title === "Customer details"
+              ? "sr-only"
+              : title === "Advanced Filter"
               ? "flex min-h-[70px] items-center text-2xl font-semibold max-md:min-h-[56px] max-md:text-lg"
               : "py-3.5 text-lg font-semibold"
           }
@@ -1083,18 +1089,27 @@ export default function CustomerAccounts({
         if (!row) return null;
         const form = accountForm(row);
         return <Popup title="Customer details" onClose={() => setMobileDetails(null)} busy={busy}>
-          <div className="space-y-4 p-4">
-            <div className="flex items-center gap-3"><span className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-green-500 bg-orange-400 text-xl font-bold text-white">{row.name.slice(0, 1)}</span><div className="min-w-0"><h3 className="break-words text-lg font-bold">{row.name}</h3><p className="text-sv-muted">{row.is_active ? "● Active" : "○ Inactive"} · ID: {row.customer_code}</p></div><button type="button" className="ml-auto grid size-11 shrink-0 place-items-center rounded-full bg-[#ff2675] text-white" aria-label="Edit customer" onClick={() => { setMobileDetails(null); setError(""); setEditor({ id: row.id, form }); }}>✎</button></div>
-            <p className="break-words">{[form.door, form.street, row.area, form.city].filter(Boolean).join(", ") || "No address"}</p>
-            <div className="flex flex-wrap items-center gap-2 border-y border-sv-border py-3"><span className="mr-auto break-all">Phone: {row.phone || "Not available"}</span>{/^[1-9]\d{10,14}$/.test(row.phone) && <>
+          <div className="px-3 pb-3 pt-3 text-[#222]">
+            <div className="flex items-center gap-3 pr-8">
+              <span className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-[#4caf50] bg-[#ff9800] text-xl font-bold text-white">{Array.from(row.name)[0]}</span>
+              <div className="min-w-0 flex-1"><h3 className="break-words text-base font-bold leading-tight">{row.name}</h3><p className="mt-1 text-xs tracking-wide text-gray-500"><span className={row.is_active ? "text-green-500" : "text-gray-400"}>?</span> ID : {row.customer_code}</p></div>
+              <button type="button" className="grid size-10 shrink-0 place-items-center rounded-full bg-[#a82360] text-xl text-white shadow" aria-label="Edit customer" onClick={() => { setMobileDetails(null); setError(""); setEditor({ id: row.id, form }); }}>?</button>
+            </div>
+            <p className="mt-2 break-words text-sm leading-snug text-gray-500">{[form.door, form.street, row.area, form.city].filter(Boolean).join(", ") || "No address"}</p>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-y border-gray-200 py-3"><span className="mr-auto break-all text-sm">? &nbsp;{row.phone || "Not available"}</span>{/^[1-9]\d{10,14}$/.test(row.phone) && <>
               <a href={`https://wa.me/${row.phone}`} target="_blank" rel="noopener noreferrer" aria-label={`Open WhatsApp for ${row.name}`} title="WhatsApp" className="grid size-11 place-items-center rounded-full bg-[#25d366] text-white"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 11.5a8 8 0 0 1-11.7 7.1L4 20l1.4-4.2A8 8 0 1 1 20 11.5Z"/><path d="M9 8c.3-.3.7-.2.9.2l.7 1.3c.1.3-.1.6-.5 1 .5 1.1 1.4 2 2.5 2.5.4-.4.7-.6 1-.5l1.3.7c.4.2.5.6.2.9-.5.7-1.2 1.1-2.1.8-2.4-.7-4.5-2.8-5.2-5.2-.3-.9.1-1.6.8-2.1Z"/></svg></a>
               <a href={`sms:+${row.phone}`} aria-label={`Text ${row.name}`} title="Text message" className="grid size-11 place-items-center rounded-full bg-[#32a9d5] text-white"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v12H9l-5 3V5Z"/><path d="M8 9h8M8 13h6"/></svg></a>
               <a href={`tel:+${row.phone}`} aria-label={`Call ${row.name}`} title="Call" className="grid size-11 place-items-center rounded-full bg-[#404fae] text-white"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 3 3.5 5.5C3 6.4 4.4 10 7.7 13.3s6.9 4.7 7.8 4.2L18 16l-3.3-3.1-2.1 1.2a12 12 0 0 1-4.7-4.7l1.2-2.1L6 4Z"/></svg></a>
             </>}</div>
-            <details><summary className="font-semibold">Subscription details</summary><dl className="mt-2 grid grid-cols-2 gap-2">{([...[...columns].filter(([key]) => key !== "name" && key !== "customer_code"), ["cin", "CIN"], ["channels", "Add-on channels"]] as const).map(([key, label]) => <Fragment key={key}><dt className="text-sv-muted">{label}</dt><dd className="break-words">{key === "channels" ? form.channels.join(", ") || "—" : form[key] || "—"}</dd></Fragment>)}</dl></details>
-            <div className="grid grid-cols-2 gap-2 text-center"><div><strong className="text-[#a82360]">{currency.format(monthlyRent(row.monthly_rent, row.channel_fee, row.discount))}</strong><p>Monthly subscription</p></div><div><strong className="text-red-500">{currency.format(row.balance)}</strong><p>Outstanding</p></div></div>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={selected.includes(row.id)} disabled={busy} onChange={(event) => { setCompose(false); setSelected(event.target.checked ? [...selected, row.id] : selected.filter((id) => id !== row.id)); }} /> Select customer for bulk actions</label>
-            <div className="flex flex-wrap gap-2"><button type="button" className="sv-button bg-sv-blue text-white" disabled={busy || row.balance <= 0} onClick={() => { setMobileDetails(null); setError(""); setPayment({ row, amount: String(row.balance) }); }}>Payment</button><button type="button" className="sv-button bg-sv-red text-white" disabled={busy} onClick={() => { if (confirm("Delete " + row.name + " (" + row.customer_code + ") and their bills?")) void save({ action: "delete", id: row.id }, () => setMobileDetails(null)); }}>Delete customer</button></div>
+            <details open className="mt-2 overflow-hidden rounded-md border border-gray-200 bg-white shadow-sm">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-3 text-sm font-medium"><span className="grid size-9 place-items-center rounded-full bg-[#566cff] text-lg text-white">?</span><span className="flex-1 text-center">Subscription Details</span><span className="text-[#566cff]">?</span></summary>
+              <div className="mx-1 rounded bg-[#4053b5] px-3 py-3 text-center text-sm font-semibold text-white">VC Number : <span className="break-all">{form.vc || "?"}</span>{form.vc && <button type="button" className="ml-2" aria-label="Copy VC number" onClick={() => { void navigator.clipboard.writeText(form.vc).then(() => toast.success("VC number copied."), () => toast.error("Could not copy VC number.")); }}>?</button>}</div>
+              <p className="mt-2 border-y border-gray-100 px-2 py-3 text-sm">MSO : {form.mso || "?"}</p>
+              <table className="my-3 w-full text-left text-xs"><thead className="border-y border-gray-300"><tr><th className="px-2 py-1">Subscription</th><th className="px-2 py-1 text-right">Amount</th></tr></thead><tbody><tr><td className="px-2 py-1">{form.plan || "Main package"}</td><td className="px-2 py-1 text-right">{currency.format(Number(row.monthly_rent))}</td></tr>{form.channels.length > 0 && <tr><td className="px-2 py-1">{form.channels.join(", ")}</td><td className="px-2 py-1 text-right">{currency.format(Number(row.channel_fee))}</td></tr>}{Number(row.discount) > 0 && <tr><td className="px-2 py-1">Discount</td><td className="px-2 py-1 text-right">?{currency.format(Number(row.discount))}</td></tr>}<tr className="border-y border-gray-300 font-semibold"><td className="px-2 py-1">Total</td><td className="px-2 py-1 text-right">{currency.format(monthlyRent(row.monthly_rent, row.channel_fee, row.discount))}</td></tr></tbody></table>
+            </details>
+            <div className="grid grid-cols-2 gap-2 py-4 text-center"><div><strong className="text-[#ff2675]">{currency.format(monthlyRent(row.monthly_rent, row.channel_fee, row.discount))}</strong><p className="mt-1 text-[10px] tracking-wide text-gray-500">Monthly Subscription</p></div><div><strong className="text-red-500">{currency.format(row.balance)}</strong><p className="mt-1 text-[10px] tracking-wide text-gray-500">Outstanding Amount</p></div></div>
+            <div className="flex gap-2"><button type="button" className="min-h-10 flex-1 rounded-full bg-[#4053b5] text-sm font-semibold text-white shadow disabled:opacity-50" disabled={busy || row.balance <= 0} onClick={() => { setMobileDetails(null); setError(""); setPayment({ row, amount: String(row.balance) }); }}>+ Payment</button></div>
+            <details className="mt-3 text-sm"><summary className="cursor-pointer text-gray-500">More actions</summary><div className="mt-2 flex flex-wrap items-center gap-3"><label className="flex items-center gap-2"><input type="checkbox" checked={selected.includes(row.id)} disabled={busy} onChange={(event) => { setCompose(false); setSelected(event.target.checked ? [...selected, row.id] : selected.filter((id) => id !== row.id)); }} /> Select for bulk actions</label><button type="button" className="text-red-600 underline" disabled={busy} onClick={() => { if (confirm("Delete " + row.name + " (" + row.customer_code + ") and their bills?")) void save({ action: "delete", id: row.id }, () => setMobileDetails(null)); }}>Delete customer</button></div></details>
           </div>
         </Popup>;
       })()}

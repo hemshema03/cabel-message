@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* iOS zooms into editable controls whose text is smaller than 16px. */
+@media (max-width: 767px) {
+  input, select, textarea {
+    font-size: 16px;
+  }
+}
+
 @theme {
   --color-sv-primary: #AE275F;
   --color-sv-primary-dark: #982254;
