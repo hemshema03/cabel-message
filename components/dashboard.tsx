@@ -33,7 +33,7 @@ export default function Dashboard() {
     </section>
     <section className="sv-panel space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-lg font-semibold">New customers</h2><p className="text-sm text-sv-muted">Customers created in the selected month (India time).</p></div><label className="sv-label">Month<input className="sv-field" type="month" value={month} onChange={event => setMonth(event.target.value)} /></label></div>
-      <p><strong className="text-2xl text-sv-primary">{added.length}</strong> customers added</p>
+      <div className="flex flex-wrap gap-6"><p><strong className="text-2xl text-sv-primary">{added.length}</strong> customers added</p><p><strong className="text-2xl text-sv-primary">{currency.format(added.reduce((sum, row) => sum + Number(row.profile?.installation_amount || 0), 0))}</strong> installation amount</p></div>
       {added.length ? <div className="max-w-full overflow-auto"><table className="w-full border-separate border-spacing-0"><thead className="bg-sv-primary text-white"><tr><th className="sv-th">Customer ID</th><th className="sv-th">Name</th><th className="sv-th">Area</th><th className="sv-th">Created</th><th className="sv-th">Current outstanding</th></tr></thead><tbody>{added.map(row => <tr key={row.id}><td className="sv-td">{row.customer_code}</td><td className="sv-td">{row.name}</td><td className="sv-td">{row.area || "—"}</td><td className="sv-td">{new Date(row.created_at!).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</td><td className="sv-td">{currency.format(Number(row.balance))}</td></tr>)}</tbody></table></div> : <p className="text-sv-muted">No customers were added in this month.</p>}
     </section>
   </div>;

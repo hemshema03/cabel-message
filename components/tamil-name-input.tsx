@@ -27,7 +27,7 @@ function useTamilDictation(onChange:(value:string)=>void,search=false){
   const [requesting,setRequesting]=useState(false);
   const [hint,setHintState]=useState('');
   const hintTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
-  function setHint(message:string,temporary=false){
+  function setHint(message:string,temporary=true){
     if(hintTimer.current)clearTimeout(hintTimer.current);
     hintTimer.current=null;
     setHintState(message);

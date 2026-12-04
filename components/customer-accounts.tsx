@@ -143,7 +143,7 @@ const optionalColumns = tableColumns.filter(
 );
 const configurableColumns = [...optionalColumns, ["actions", "Actions"]] as const;
 const columnKeys: ColumnKey[] = configurableColumns.map(([key]) => key);
-const defaultColumns: ColumnKey[] = ["customer_code", "name", "mobile", "vc", "installation_amount", "balance", "actions"];
+const defaultColumns: ColumnKey[] = ["customer_code", "name", "mobile", "vc", "balance", "actions"];
 const preferenceKey = "cable.customer-directory.columns.v2";
 
 function savedColumns(): ColumnKey[] {
@@ -577,7 +577,7 @@ export default function CustomerAccounts({
   const [filters, setFilters] = useState<Filters>({});
   const [draft, setDraft] = useState<Filters | null>(null);
   const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(50);
+  const [pageSize, setPageSize] = useState(1000);
   const [descending, setDescending] = useState(false);
   const [draftDescending, setDraftDescending] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -586,6 +586,7 @@ export default function CustomerAccounts({
   const [balanceEdit, setBalanceEdit] = useState<{ id: string; value: string; expected: number } | null>(null);
   const [agentEdit, setAgentEdit] = useState<{ original: string; name: string } | null>(null);
   const [mobileDetails, setMobileDetails] = useState<string | null>(null);
+  const [payment, setPayment] = useState<{ row: Account; amount: string } | null>(null);
   const [mobileTools, setMobileTools] = useState(false);
   const [mobileSelect, setMobileSelect] = useState(false);
   const [pricedEdit, setPricedEdit] = useState<{ original: string; name: string; amount: string } | null>(null);
@@ -690,7 +691,7 @@ export default function CustomerAccounts({
     return terms.every((key) => {
       const term = filters[key]!.trim().toLowerCase();
       if (key === "payment_status")
-        return term === "paid" ? Number(row.balance) === 0 : Number(row.balance) > 0;
+        return term === "paid" ? Number(row.balance) <= 0 : Number(row.balance) > 0;
       if (key === "channels")
         return values.channels.some(name => name.trim() === filters[key]);
       if (key === "street" || key === "plan" || key === "agent" || key === "status")
@@ -1070,6 +1071,16 @@ export default function CustomerAccounts({
   return (
     <>
       {!editor && feedback}
+      {payment && <Popup title="Payment" onClose={() => setPayment(null)} busy={busy}>
+        <form className="space-y-4 p-4" onSubmit={(event) => { event.preventDefault(); const amount = Number(payment.amount); if (!Number.isFinite(amount) || amount <= 0 || amount > Number(payment.row.balance) || !/^\d+(\.\d{1,2})?$/.test(payment.amount)) { setError("Enter a valid payment up to the outstanding balance."); return; } void save({ action: "partial-payment", id: payment.row.id, balance: Number(payment.row.balance), amount }, () => setPayment(null)); }}>
+          <p className="font-semibold">{payment.row.name} ? {payment.row.customer_code}</p>
+          <p>Outstanding: <strong>{currency.format(Number(payment.row.balance))}</strong></p>
+          <label className="sv-label">Amount paid<input className="sv-field" type="number" min="0.01" max={payment.row.balance} step="0.01" required value={payment.amount} onChange={(event) => setPayment({ ...payment, amount: event.target.value })} /></label>
+          <p>Remaining balance: {currency.format(Math.max(0, Number(payment.row.balance) - (Number(payment.amount) || 0)))}</p>
+          {error && <p role="alert" className="text-red-600">{error}</p>}
+          <button className="sv-button bg-sv-blue text-white" disabled={busy}>Confirm payment</button>
+        </form>
+      </Popup>}
       {mobileDetails && (() => {
         const row = accounts.find((account) => account.id === mobileDetails);
         if (!row) return null;
@@ -1086,7 +1097,7 @@ export default function CustomerAccounts({
             <details><summary className="font-semibold">Subscription details</summary><dl className="mt-2 grid grid-cols-2 gap-2">{([...[...columns].filter(([key]) => key !== "name" && key !== "customer_code"), ["cin", "CIN"], ["channels", "Add-on channels"]] as const).map(([key, label]) => <Fragment key={key}><dt className="text-sv-muted">{label}</dt><dd className="break-words">{key === "channels" ? form.channels.join(", ") || "—" : form[key] || "—"}</dd></Fragment>)}</dl></details>
             <div className="grid grid-cols-2 gap-2 text-center"><div><strong className="text-[#a82360]">{currency.format(monthlyRent(row.monthly_rent, row.channel_fee, row.discount))}</strong><p>Monthly subscription</p></div><div><strong className="text-red-500">{currency.format(row.balance)}</strong><p>Outstanding</p></div></div>
             <label className="flex items-center gap-2"><input type="checkbox" checked={selected.includes(row.id)} disabled={busy} onChange={(event) => { setCompose(false); setSelected(event.target.checked ? [...selected, row.id] : selected.filter((id) => id !== row.id)); }} /> Select customer for bulk actions</label>
-            <div className="flex flex-wrap gap-2"><button type="button" className="sv-button bg-sv-blue text-white" disabled={busy || row.balance <= 0} onClick={() => { if (confirm("Record " + currency.format(row.balance) + " as paid for " + row.name + "?")) void save({ action: "paid", id: row.id, balance: Number(row.balance) }, () => setMobileDetails(null)); }}>Mark as paid</button><button type="button" className="sv-button bg-sv-red text-white" disabled={busy} onClick={() => { if (confirm("Delete " + row.name + " (" + row.customer_code + ") and their bills?")) void save({ action: "delete", id: row.id }, () => setMobileDetails(null)); }}>Delete customer</button></div>
+            <div className="flex flex-wrap gap-2"><button type="button" className="sv-button bg-sv-blue text-white" disabled={busy || row.balance <= 0} onClick={() => { setMobileDetails(null); setError(""); setPayment({ row, amount: String(row.balance) }); }}>Payment</button><button type="button" className="sv-button bg-sv-red text-white" disabled={busy} onClick={() => { if (confirm("Delete " + row.name + " (" + row.customer_code + ") and their bills?")) void save({ action: "delete", id: row.id }, () => setMobileDetails(null)); }}>Delete customer</button></div>
           </div>
         </Popup>;
       })()}
@@ -1198,13 +1209,14 @@ export default function CustomerAccounts({
               <div className="mt-3 flex items-center justify-between gap-2"><button type="button" className="min-h-11 rounded border border-sv-border px-2 disabled:opacity-50" disabled={!current} onClick={() => setPage(current - 1)} aria-label="Previous page">‹</button><span className="text-xs">{current + 1} of {last + 1}</span><button type="button" className="min-h-11 rounded border border-sv-border px-2 disabled:opacity-50" disabled={current >= last} onClick={() => setPage(current + 1)} aria-label="Next page">›</button></div>
             </div>
           </details>
-          <details className="relative min-w-0">
+          <details id="mobile-columns" className="relative min-w-0">
             <summary className="flex min-h-11 list-none items-center justify-center rounded border border-sv-border bg-white px-1 text-xs font-semibold">Columns <span aria-hidden="true" className="ml-1">▾</span></summary>
             <div className="absolute right-0 top-full z-30 mt-1 max-h-[50dvh] w-56 overflow-auto rounded border border-sv-border bg-white p-3 shadow-lg"><p className="mb-2 text-xs text-sv-muted">Columns apply to the table, export and print.</p><fieldset><legend>Columns to display</legend>{configurableColumns.map(([key,label]) => <label className="flex min-h-9 items-center gap-2" key={key}><input type="checkbox" checked={shown.includes(key)} disabled={shown.length === 1 && shown[0] === key} onChange={(event) => showColumns(event.target.checked ? [...shown,key] : shown.filter(value => value !== key))} />{label}</label>)}</fieldset><button type="button" className="sv-button border-sv-border bg-white text-sv-text text-xs" onClick={() => showColumns(columnKeys)}>Show all columns</button></div>
           </details>
         </div>
         <div className={`flex flex-wrap items-center gap-2 justify-between ${mobileTools ? "" : "max-md:hidden"}`}>
           <div className="flex flex-wrap items-center gap-1">
+            <button type="button" className="sv-button border-sv-border bg-white" aria-pressed={filters.payment_status === "unpaid"} onClick={() => { setFilters({ ...filters, payment_status: filters.payment_status === "unpaid" ? "" : "unpaid" }); setPage(0); }}>Unpaid</button>
             <button type="button" className="sv-button bg-sv-blue text-white" onClick={exportCustomers} disabled={!filtered.length}>Export Excel</button>
             <button type="button" className="sv-button bg-sv-green text-white" onClick={printCustomers} disabled={!filtered.length}>Print</button>
             <button
@@ -1254,7 +1266,7 @@ export default function CustomerAccounts({
               disabled={busy || !payable.length}
               onClick={recordSelectedPayments}
             >
-              <span aria-hidden="true">&#10003;</span> Mark paid (
+              <span aria-hidden="true">&#10003;</span> Bulk Payment (
               {payable.length})
             </button>
             <button
@@ -1400,7 +1412,7 @@ export default function CustomerAccounts({
             const form = accountForm(row);
             return <div key={row.id} className="flex items-stretch gap-2 rounded-md bg-[#505b6c] text-white shadow-sm">
               {mobileSelect && <label className="flex items-center pl-3"><input type="checkbox" className="size-5" aria-label={"Select " + row.customer_code} disabled={busy} checked={selected.includes(row.id)} onChange={(event) => { setCompose(false); setSelected(event.target.checked ? [...selected, row.id] : selected.filter(id => id !== row.id)); }} /></label>}
-              <button type="button" className="block min-h-24 min-w-0 flex-1 p-3 text-left" onClick={() => setMobileDetails(row.id)}>
+              <button type="button" className="block min-h-24 min-w-0 flex-1 p-3 text-left" onClick={() => { const menu = document.getElementById("mobile-columns") as HTMLDetailsElement | null; if (menu) menu.open = false; setMobileDetails(row.id); }}>
               <span className="flex items-start gap-2"><span aria-label={row.is_active ? "Active" : "Inactive"} className={`mt-1.5 size-3 shrink-0 rounded-full ${row.is_active ? "bg-[#4caf50]" : "bg-gray-400"}`} /><strong className="break-words text-lg leading-tight">{row.name}</strong></span>
               <span className="mt-2 flex justify-between gap-2"><span>ID : {row.customer_code}</span><strong className="text-[#ffeb3b]">{currency.format(row.balance)}</strong></span>
               <span className="mt-1 block break-words text-right text-sm text-gray-100">{[form.door, form.street, row.area, form.city].filter(Boolean).join(", ")}</span>
@@ -1565,25 +1577,10 @@ export default function CustomerAccounts({
                         </button>
                         <button
                           type="button"
-                          title="Mark as paid"
-                          aria-label={"Mark as paid " + row.customer_code}
+                          title="Payment"
+                          aria-label={"Payment " + row.customer_code}
                           disabled={busy || row.balance <= 0}
-                          onClick={() => {
-                            if (
-                              confirm(
-                                "Record " +
-                                  currency.format(row.balance) +
-                                  " as paid for " +
-                                  row.name +
-                                  "?",
-                              )
-                            )
-                              void save({
-                                action: "paid",
-                                id: row.id,
-                                balance: Number(row.balance),
-                              });
-                          }}
+                          onClick={() => { setError(""); setPayment({ row, amount: String(row.balance) }); }}
                         >
                           <svg
                             aria-hidden="true"

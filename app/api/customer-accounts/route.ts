@@ -74,6 +74,17 @@ export async function POST(req:Request){
       if(result.error)throw result.error;
       return Response.json({message:'Street added.'});
     }
+    if(body.action==='partial-payment'){
+      const {id,balance,amount}=z.object({id:z.string().uuid(),balance:z.number().positive().multipleOf(.01),amount:z.number().positive().multipleOf(.01)}).parse(body);
+      if(amount>balance)throw Error('Payment cannot exceed the outstanding balance.');
+      const accrued=await db.rpc('accrue_customer_bills');
+      if(accrued.error)throw accrued.error;
+      const remaining=Math.round((balance-amount)*100)/100;
+      const result=await db.from('customers').update({balance:remaining}).eq('id',id).eq('balance',balance).select('id');
+      if(result.error)throw result.error;
+      if(!result.data.length)throw Error('Balance changed. Refresh before recording payment.');
+      return Response.json({message:'Payment recorded.'});
+    }
     if(body.action==='edit-balance'){
       const {id,balance,expected}=z.object({
         id:z.string().uuid(),
