@@ -600,7 +600,7 @@ export default function CustomerAccounts({
       const result = await customerAccountsRequest(payload);
       done?.();
       toast.success(result.message);
-      await invalidateCustomerData();
+      void invalidateCustomerData().catch(() => toast.error("Could not refresh customer data. Refresh the page to see the latest balances."));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to save.");
     } finally {
@@ -843,11 +843,8 @@ export default function CustomerAccounts({
         toast.success("Payment recorded for " + paid.size + " customer(s).");
       setSelected((ids) => ids.filter((id) => !paid.has(id)));
       setCompose(false);
-      try {
-        await invalidateCustomerData();
-      } finally {
-        setBusy(false);
-      }
+      setBusy(false);
+      void invalidateCustomerData().catch(() => toast.error("Could not refresh customer data. Refresh the page to see the latest balances."));
     }
   }
   const feedback = (
