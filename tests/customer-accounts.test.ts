@@ -8,7 +8,7 @@ test('import, monthly accrual, settlement and edits preserve the customer balanc
   const db=new PGlite();
   try{
     await db.exec("create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql as $$select null::uuid$$;");
-    for(const file of ['0001_initial','0004_customer_cin','0005_customer_accounts','0007_rename_collection_agent','0008_edit_priced_masters','0009_customer_discounts']){
+    for(const file of ['0001_initial','0004_customer_cin','0005_customer_accounts','0007_rename_collection_agent','0008_edit_priced_masters','0009_customer_discounts','0012_edit_profile_balance']){
       const sql=readFileSync('supabase/migrations/'+file+'.sql','utf8');
       await db.exec(sql.replace('create extension if not exists pgcrypto;','').split('create extension if not exists pg_cron;')[0]);
     }
@@ -42,6 +42,13 @@ test('import, monthly accrual, settlement and edits preserve the customer balanc
     await assert.rejects(db.query('select regenerate_customer_profile($1::jsonb,$2,$3,$4)',[JSON.stringify(discounted),account.id,20,250]),/changed/);
     await db.query('select regenerate_customer_profile($1::jsonb,$2,$3,$4)',[JSON.stringify(discounted),account.id,20,500]);
     assert.equal(Number((await db.query<{balance:string}>('select balance from customers')).rows[0].balance),270);
+    const edited={...discounted,name:'Updated',balance:700};
+    await db.query('select save_customer_profile_with_balance($1::jsonb,$2,$3)',[JSON.stringify(edited),account.id,270]);
+    const saved=(await db.query<{name:string;balance:string}>('select name,balance from customers')).rows[0];
+    assert.equal(saved.name,'Updated');assert.equal(Number(saved.balance),700);
+    await assert.rejects(db.query('select save_customer_profile_with_balance($1::jsonb,$2,$3)',[JSON.stringify({...edited,name:'Stale',balance:800}),account.id,270]),/changed/);
+    const unchanged=(await db.query<{name:string;balance:string}>('select name,balance from customers')).rows[0];
+    assert.equal(unchanged.name,'Updated');assert.equal(Number(unchanged.balance),700);
     assert.equal((await db.query("select name from customer_master where kind='agent' and name='New Collector'")).rows.length,1);
     await db.exec("insert into customer_master(kind,name) values ('agent','Other')");
     await assert.rejects(db.query('select rename_collection_agent($1,$2)',['New Collector','Other']));

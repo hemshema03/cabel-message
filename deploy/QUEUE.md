@@ -1,7 +1,7 @@
 # Fast2SMS WhatsApp setup
 
 1. Finish or cancel old WAHA queues and stop any separate workers before switching. Legacy drafts and queued messages have no approved template snapshot and cannot be sent by this version. Check history before recreating a campaign.
-2. Apply any outstanding Supabase migrations in order through 0011_payment_receipts.sql. Existing installations on 0009 need 0010 and 0011. These preserve history and snapshot message values. Deploy the app and database changes together.
+2. Apply outstanding Supabase migrations in order through 0012_edit_profile_balance.sql. These preserve history, snapshot message values, and support editing an outstanding amount in the customer popup. Deploy the app and database changes together.
 3. Keep the existing Supabase settings and SEND_DELAY_MS. Fill the following values in .env.local and your hosting environment. Restart or redeploy. The old WAHA settings are unused.
 4. Run node --env-file=.env.local scripts/check-queue-env.mjs and check Settings. These validate configuration locally. Test one opted-in number you control and verify the actual text and payment destination before any bulk campaign.
 

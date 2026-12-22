@@ -145,9 +145,11 @@ export async function POST(req:Request){
         customer.profile.city=street.data.city;
       }
       const editing=body.id?z.string().uuid().parse(body.id):null;
+      const expectedBalance=editing?z.number().finite().min(-9999999999).max(9999999999).multipleOf(.01).parse(body.expectedBalance):null;
       const regenerate=body.regenerate ? z.object({carry:z.number().finite().min(0).max(9999999999).multipleOf(.01),expected:z.number().finite().multipleOf(.01)}).parse(body.regenerate) : null;
       if(regenerate && !editing)throw Error('Save the customer before regenerating the outstanding amount.');
-      const r=regenerate ? await db.rpc('regenerate_customer_profile',{entry:customer,account:editing,carry:regenerate.carry,expected:regenerate.expected}) : await db.rpc('save_customer_profiles',{entries:[customer],editing});
+      const balanceChanged=editing&&expectedBalance!==Number(customer.balance);
+      const r=regenerate ? await db.rpc('regenerate_customer_profile',{entry:customer,account:editing,carry:regenerate.carry,expected:regenerate.expected}) : balanceChanged ? await db.rpc('save_customer_profile_with_balance',{entry:customer,account:editing,expected:expectedBalance}) : await db.rpc('save_customer_profiles',{entries:[customer],editing});
       if(r.error)throw r.error;
       if(!r.data)throw Error('Customer ID already exists or the profile was removed.');
       return Response.json({message:body.id?'Customer details updated.':'Customer added.'});

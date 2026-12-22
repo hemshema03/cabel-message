@@ -404,10 +404,9 @@ function Profile({
                             ) : (
                               <input
                                 className="sv-field"
-                                required={key === "customer_code"}
+                                required={key === "customer_code" || key === "balance"}
                                 value={form[key]}
                                 readOnly={
-                                  (editing && key === "balance") ||
                                   key === "area" ||
                                   key === "city"
                                 }
@@ -576,7 +575,7 @@ export default function CustomerAccounts({
     enabled: !masterPage || category !== null,
     retry: false,
   });
-  const [editor, setEditor] = useState<{ id?: string; form: Form } | null>(
+  const [editor, setEditor] = useState<{ id?: string; form: Form; expectedBalance?: number } | null>(
     null,
   );
   const [search, setSearch] = useState("");
@@ -588,7 +587,6 @@ export default function CustomerAccounts({
   const [draftDescending, setDraftDescending] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const [balanceEdit, setBalanceEdit] = useState<{ id: string; value: string; expected: number } | null>(null);
   const [agentEdit, setAgentEdit] = useState<{ original: string; name: string } | null>(null);
   const [mobileDetails, setMobileDetails] = useState<string | null>(null);
   const [payment, setPayment] = useState<{ row: Account; amount: string } | null>(null);
@@ -1091,7 +1089,7 @@ export default function CustomerAccounts({
             <div className="flex items-center gap-3 pr-8">
               <span className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-[#4caf50] bg-[#ff9800] text-xl font-bold text-white">{Array.from(row.name)[0]}</span>
               <div className="min-w-0 flex-1"><h3 className="break-words text-base font-bold leading-tight">{row.name}</h3><p className="mt-1 text-xs tracking-wide text-gray-500"><span aria-label={row.is_active ? "Active" : "Inactive"} className={`mr-1 inline-block size-3 rounded-full ${row.is_active ? "bg-green-500" : "bg-gray-400"}`} /> ID : {row.customer_code}</p></div>
-              <button type="button" className="grid size-10 shrink-0 place-items-center rounded-full bg-[#a82360] text-xl text-white shadow" aria-label="Edit customer" onClick={() => { setMobileDetails(null); setError(""); setEditor({ id: row.id, form }); }}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 16l-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4" /></svg></button>
+              <button type="button" className="grid size-10 shrink-0 place-items-center rounded-full bg-[#a82360] text-xl text-white shadow" aria-label="Edit customer" onClick={() => { setMobileDetails(null); setError(""); setEditor({ id: row.id, form, expectedBalance: Number(row.balance) }); }}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 16l-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4" /></svg></button>
             </div>
             <p className="mt-2 break-words text-sm leading-snug text-gray-500">{[form.door, form.street, row.area, form.city].filter(Boolean).join(", ") || "No address"}</p>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-y border-gray-200 py-3"><span className="mr-auto break-all text-sm">{row.phone || "Not available"}</span>{/^[1-9]\d{10,14}$/.test(row.phone) && <>
@@ -1525,23 +1523,7 @@ export default function CustomerAccounts({
                               )
                             : key === "installation_amount" ? currency.format(Number(f[key]))
                             : key === "balance"
-                              ? balanceEdit?.id === row.id ? (
-                                <form className="flex items-center gap-1" onSubmit={(event) => {
-                                  event.preventDefault();
-                                  const amount = Number(balanceEdit.value);
-                                  if (!balanceEdit.value.trim() || !Number.isFinite(amount) || amount < 0 || amount > 9999999999 || !/^\d+(\.\d{1,2})?$/.test(balanceEdit.value)) {
-                                    setError("Enter a valid outstanding amount with up to two decimal places.");
-                                    return;
-                                  }
-                                  void save({ action: "edit-balance", id: row.id, balance: amount, expected: balanceEdit.expected }, () => setBalanceEdit(null));
-                                }}>
-                                  <input aria-label={"Outstanding amount for " + row.customer_code} className="sv-field w-28" type="number" min="0" max="9999999999" step="0.01" required value={balanceEdit.value} disabled={busy} onChange={(event) => setBalanceEdit({ ...balanceEdit, value: event.target.value })} />
-                                  <button className="sv-button bg-sv-blue text-white" type="submit" disabled={busy}>Save</button>
-                                  <button className="sv-button border-sv-border bg-white" type="button" disabled={busy} onClick={() => { setBalanceEdit(null); setError(""); }}>Cancel</button>
-                                </form>
-                              ) : (
-                                <span className="inline-flex items-center gap-2">{currency.format(Number(f[key]))}<button type="button" className="text-sv-blue underline" disabled={busy} aria-label={"Edit outstanding amount for " + row.customer_code} onClick={() => { setError(""); setBalanceEdit({ id: row.id, value: String(row.balance), expected: Number(row.balance) }); }}>Edit</button></span>
-                              )
+                              ? currency.format(Number(f[key]))
                               : f[key] || "—"}
                         </td>
                       ))}
@@ -1564,7 +1546,7 @@ export default function CustomerAccounts({
                           disabled={busy}
                           onClick={() => {
                             setError("");
-                            setEditor({ id: row.id, form: f });
+                            setEditor({ id: row.id, form: f, expectedBalance: Number(row.balance) });
                           }}
                         >
                           <svg
