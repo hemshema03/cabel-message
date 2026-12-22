@@ -6,3 +6,5 @@ export const bulkPayment = z.object({
  confirmed:z.literal(true),
 });
 export const paymentFilter=z.enum(['unpaid','paid','all']);
+
+export const receiptAmount=z.string().trim().regex(/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/).refine(value=>Number(value)>0);

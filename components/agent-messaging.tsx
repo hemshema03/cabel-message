@@ -70,7 +70,7 @@ export default function AgentMessaging({ ready }: { ready: boolean }) {
               }
             }}
           >
-            {busy ? "Loading customers…" : "Choose recipients & write message"}
+            {busy ? "Loading customers…" : "Choose recipients & template"}
           </button>
         </div>
         {agents.error && (

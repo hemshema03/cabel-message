@@ -7,7 +7,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import CustomerAccounts, { customerAccountsRequest } from "./customer-accounts";
 import CampaignDetails from "./campaign-details";
 import CampaignActions from "./campaign-actions";
-import DefaultImageSettings from "./default-image-settings";
+import PaymentHeader from "./payment-header";
+import {useMessagingSettings,LockedTemplates} from "./template-picker";
 import UnpaidAccounts from "./unpaid-accounts";
 import AgentMessaging from "./agent-messaging";
 import Dashboard from "./dashboard";
@@ -116,13 +117,8 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
     retry: 1,
     refetchInterval: panel === "history" ? 5000 : false,
   });
-  const connection = useQuery({
-    queryKey: ["connection"],
-    queryFn: () => api("waha/status"),
-    retry: false,
-    refetchInterval: 30000,
-  });
-  const ready = connection.data?.status === "WORKING";
+  const connection=useMessagingSettings();
+  const ready=!!connection.data?.configured && connection.data.templates.length>0;
   const rows: Row[] = Array.isArray(query.data) ? query.data : [];
   async function refreshCustomers() {
     setRefreshingCustomers(true);
@@ -210,7 +206,7 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
           {connection.isLoading
             ? "Checking WhatsApp…"
             : ready
-              ? "WhatsApp connected"
+              ? "Fast2SMS configured"
               : "WhatsApp needs attention"}
         </Link>
         {panel === "accounts" && <button type="button" className="ml-auto grid size-11 place-items-center text-white md:hidden" aria-label={refreshingCustomers ? "Refreshing customers" : "Refresh customers"} title="Refresh customers" disabled={refreshingCustomers} onClick={() => void refreshCustomers()}><svg className={refreshingCustomers ? "motion-safe:animate-spin" : undefined} aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 11.8-2L20 12M4 12l2.7 5a7 7 0 0 0 11.8-2"/></svg></button>}
@@ -372,7 +368,7 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
           )}
           {panel === "settings" && (
             <div className="grid gap-4">
-              <DefaultImageSettings />
+              <section className="sv-panel"><PaymentHeader editable/></section>
               <div className="grid gap-4 lg:grid-cols-2">
                 <section className="sv-panel flex flex-wrap items-start gap-4 [&_button]:ml-auto">
                   <span className="grid size-8 place-items-center bg-sv-sidebar text-white">
@@ -380,7 +376,7 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
                   </span>
                   <div>
                     <h2 className="text-lg font-semibold">
-                      WhatsApp connection
+                      Fast2SMS WhatsApp
                     </h2>
                     <></>
                     <span
@@ -390,11 +386,12 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
                           : "font-semibold text-amber-800"
                       }
                     >
-                      {ready ? "Connected" : "Needs attention"}
+                      {ready ? "Configured" : "Needs attention"}
                     </span>
-                    <p className="text-sv-muted">
-                      Session: {connection.data?.name ?? "Not available"}
-                    </p>
+                    {connection.error&&<p role="alert">{connection.error.message}</p>}
+                    {!!connection.data?.missing.length&&<p>Missing or invalid settings — {connection.data.missing.join(', ')}</p>}
+                    <LockedTemplates labels={connection.data?.locked}/>
+                    {connection.data?.templates.map(t=><details key={t.id}><summary>{t.label} · {t.id}</summary><p className="whitespace-pre-wrap">{t.body}</p></details>)}
                   </div>
                   <button
                     className="sv-button border-sv-border bg-white text-sv-text"

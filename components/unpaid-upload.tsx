@@ -3,14 +3,12 @@ import toast from "react-hot-toast";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import MessageAttachment from "./message-attachment";
-import { useMessageImage } from "./use-message-image";
+import {useTemplate} from "./template-picker";
+import {fillTemplate} from "@/lib/message-templates";
 import {
   unpaidRecipient,
-  uploadedMessage,
   type UnpaidPreview,
 } from "@/lib/unpaid-upload";
-import { defaultPaymentReminder } from "@/lib/message-templates";
 
 async function post(path: string, body: unknown) {
   const response = await fetch("/api/" + path, {
@@ -31,19 +29,8 @@ export default function UnpaidUpload({ ready, uploadTarget }: { ready: boolean; 
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
   const [campaign, setCampaign] = useState("");
-  const {
-    image,
-    setImage,
-    resetImage,
-    defaultImage,
-    usingDefault,
-    loading: imageLoading,
-    error: imageError,
-    retry: retryImage,
-    setReading,
-  } = useMessageImage();
   const lock = useRef(false);
-  const [template, setTemplate] = useState(defaultPaymentReminder);
+  const {template,picker}=useTemplate(true);
   const recipients = rows.filter(
     (row) => !row.error && selected.includes(row.rowNumber),
   );
@@ -76,7 +63,6 @@ export default function UnpaidUpload({ ready, uploadTarget }: { ready: boolean; 
               setDone("");
               setCampaign("");
               setSearch("");
-              resetImage();
               try {
                 const form = new FormData();
                 form.set("file", file);
@@ -217,52 +203,19 @@ export default function UnpaidUpload({ ready, uploadTarget }: { ready: boolean; 
                   </tbody>
                 </table>
               </div>
-              <>
-                {imageLoading && <p role="status">Loading message image?</p>}
-                {imageError && (
-                  <p className="border-l-4 border-sv-red bg-red-50 px-3 py-2 text-red-900" role="alert">
-                    {imageError.message}{" "}
-                    <button className="cursor-pointer text-sv-primary underline underline-offset-2" onClick={retryImage}>
-                      Try again
-                    </button>
-                  </p>
-                )}
-                <MessageAttachment
-                  image={image}
-                  onChange={setImage}
-                  onBusyChange={setReading}
-                  defaultImage={defaultImage}
-                  usingDefault={usingDefault}
-                  onUseDefault={resetImage}
-                />
-              </>
-              <label className="sv-label">
-                Message
-                <textarea className="sv-field h-auto min-h-20 resize-y"
-                  value={template}
-                  maxLength={4000}
-                  onChange={(e) => setTemplate(e.target.value)}
-                />
-              </label>
-              <p>
-                Use {"{{name}}"}, {"{{amount}}"} and {"{{area}}"} from this
-                file.
-              </p>
-              {recipients[0] && (
+              {picker}
+              {template && recipients[0] && (
                 <article className="border border-sv-grid-border bg-sv-page p-3 whitespace-pre-wrap">
                   <b>Message preview</b>
                   <p>
-                    {uploadedMessage(
-                      template,
-                      unpaidRecipient.parse(recipients[0].data),
-                    )}
+                    {fillTemplate(template,unpaidRecipient.parse(recipients[0].data)).message}
                   </p>
                 </article>
               )}
             </fieldset>
             {!ready && (
               <p className="border-l-4 border-sv-yellow bg-amber-50 px-3 py-2 text-amber-950">
-                Connect WhatsApp in Settings before sending.
+                Check Fast2SMS configuration in Settings.
               </p>
             )}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-sv-grid-border bg-white p-2">
@@ -273,15 +226,13 @@ export default function UnpaidUpload({ ready, uploadTarget }: { ready: boolean; 
               <button
                 className="sv-button bg-sv-primary text-white"
                 disabled={
-                  imageLoading ||
-                  !!imageError ||
                   busy ||
                   !ready ||
                   !recipients.length ||
-                  !template.trim()
+                  !template
                 }
                 onClick={async () => {
-                  if (lock.current) return;
+                  if (lock.current || !template) return;
                   lock.current = true;
                   setBusy(true);
                   setError("");
@@ -291,8 +242,7 @@ export default function UnpaidUpload({ ready, uploadTarget }: { ready: boolean; 
                     await post("unpaid/campaigns", {
                       id,
                       file_name: fileName,
-                      template,
-                      image,
+                      message_id:template.id,
                       rows: recipients.map((row) => row.data),
                     });
                     const result = await post(`campaigns/${id}/send`, {

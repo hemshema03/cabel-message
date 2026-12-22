@@ -1,76 +1,46 @@
-# Vercel deployment and queue recovery
+# Fast2SMS WhatsApp setup
 
-## Root cause
+1. Finish or cancel old WAHA queues and stop any separate workers before switching. Legacy drafts and queued messages have no approved template snapshot and cannot be sent by this version. Check history before recreating a campaign.
+2. Apply any outstanding Supabase migrations in order through 0011_payment_receipts.sql. Existing installations on 0009 need 0010 and 0011. These preserve history and snapshot message values. Deploy the app and database changes together.
+3. Keep the existing Supabase settings and SEND_DELAY_MS. Fill the following values in .env.local and your hosting environment. Restart or redeploy. The old WAHA settings are unused.
+4. Run node --env-file=.env.local scripts/check-queue-env.mjs and check Settings. These validate configuration locally. Test one opted-in number you control and verify the actual text and payment destination before any bulk campaign.
 
-The original Send handler inserted queue rows, while only a separate infinite-loop script consumed them. Vercel did not launch that process. The first fix added bounded processing but still depended on a VPS timer for continuation and ignored `SEND_DELAY_MS`. That dependency is now removed.
+| Server setting | Value |
+| --- | --- |
+| FAST2SMS_API_KEY | Fast2SMS API key, kept on the server |
+| FAST2SMS_PHONE_NUMBER_ID | WhatsApp Manager WABA Phone Number ID for the sending number |
+| FAST2SMS_PAYMENT_MESSAGE_ID | Numeric Fast2SMS Message ID for the bold Tamil reminder |
+| FAST2SMS_PLAIN_MESSAGE_ID | Distinct numeric ID for the plain Tamil reminder |
+| FAST2SMS_RECEIPT_MESSAGE_ID | Numeric ID for the English payment confirmation |
+| GPAY_NUMBER | Business GPay mobile number |
+| PAYMENT_LINK | Shared HTTPS payment URL |
 
-## Environment
+The [Simple API](https://docs.fast2sms.com/reference/send-template-message) takes the Message ID and pipe-separated variables. The two older reminder previews use the customer name, unpaid amount without the rupee sign, GPay number and payment URL in that order. Indian mobile numbers are sent as ten digits. Use a payment link that works for all recipients. The app does not generate individual invoices.
 
-Set only these variables in Vercel Production, and in `.env.local` for local development:
+## Tamil payment request (51984)
 
-```dotenv
-WAHA_BASE_URL=http://178.236.185.109:3010
-WAHA_API_KEY=YOUR_EXISTING_WAHA_KEY
-WAHA_SESSION=default
-NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_ANON_KEY
-SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVICE_ROLE_KEY
-SEND_DELAY_MS=5000
-```
+Choose payment_request under Unpaid bills. Its three values are customer name, balance and GPay number. Fast2SMS supplies the approved Open payment link button, registered as https://paypakka.com/download. No fourth body value is sent.
 
-No other environment variables are required. Keep privileged keys server-only. `SEND_DELAY_MS` is a whole number from 0 to 60000 milliseconds (default 5000 if absent); it controls minimum spacing between sends across invocations, not an exact delivery schedule. Database claims enforce this spacing even with multiple tabs. Empty/invalid production configuration is checked by `node --env-file=.env.local scripts/check-queue-env.mjs`, which never prints secrets.
+Settings → Default image lets an operator replace the banner. Supabase Storage uses a private payment-request-headers bucket (JPEG/PNG, 3 MB) and a 51984 folder. Create this bucket before the first upload on a new project. Each campaign keeps the image version selected at creation. The worker generates temporary signed URLs at dispatch. Keep earlier files while their campaigns are pending.
 
-## Deploy
+## Sending receipts and reminders
 
-1. Stop any old standalone worker or previously installed `cable-queue.timer` before migration. The app no longer needs either. Do not reset interrupted deliveries.
-2. Apply unapplied migrations in order: `0002_serverless_queue.sql`, then `0003_queue_continuation.sql`. If 0002 was already applied, apply only 0003. Never rerun 0001 against an existing database. The migrations retain customer data, campaigns and delivery history.
-3. Set the seven variables in Vercel Production and redeploy with `npm run build`. Use separate test credentials/database for Preview so opening a preview cannot consume the production queue.
-4. Check Vercel's deployed Send and queue function limits are 60 seconds. This Next.js version with Cache Components uses Node.js by default and rejects explicit runtime exports; the code follows its installed documentation.
-5. When ready to send, log into the production app. Opening any authenticated panel automatically resumes active queued campaigns. Send immediately starts processing after committing queue rows. No additional service setup is needed.
+The English receipt uses Message ID 51981. The two older Tamil reminders remain locked during review. Keep FAST2SMS_PAYMENT_APPROVED and FAST2SMS_PLAIN_APPROVED false until the corresponding template is approved. After confirmation, enter that template's numeric Message ID and set only its approval flag to true, then restart or redeploy. The app does not automatically unlock a template.
 
-Production environment values, migrations and deployment must still be applied in your account. Local source/build verification does not deploy or send customer messages.
+The older reminders use the same four values. Choose one in Unpaid bills. The supplied PayPakka link opens its Google Play listing. Confirm both template IDs have four variables in the approved order. If the plain version is only a preview of the bold one, leave FAST2SMS_PLAIN_MESSAGE_ID blank and use the bold version.
 
-## Processing and continuation
+To send the English confirmation, open customer messaging, choose English payment receipt (51981), select one customer, enter the amount actually received and verify the preview. The receipt has one amount variable. This action sends a message only and leaves billing records unchanged.
 
-Send uses one awaited Next.js `after()` callback bounded by its function deadline. Subsequent requests are driven by an invisible component in the authenticated layout: discover pending rows, await one POST batch, refresh TanStack Query data, then check again five seconds later. No server-side infinite loop, `setInterval`, detached send promise or recursive self-request is used. UI appearance and existing features are preserved.
+## Optional additional templates
 
-Each invocation claims at most five messages sequentially and reserves time for network calls and status writes. Supabase calls have five-second timeouts. WAHA reads use eight seconds; sends normally use thirty seconds (matching the supplied successful PowerShell command), capped to the remaining invocation budget. The queue deadline is 55 seconds from request entry within the unchanged 60-second function limit. Each send reserves fifteen seconds for finishing the row, settling campaigns and releasing the lease. A claim starts only with enough time for preparation, a minimum fifteen-second send window and final writes. Calls deferred for insufficient time leave queued rows for the next browser-driven batch. A global 90-second lease and atomic row claims prevent concurrent sends. `SEND_DELAY_MS` persists the next eligible send time in Supabase; long delays end the current batch rather than extending a function indefinitely.
+Set FAST2SMS_EXTRA_TEMPLATES to a JSON array. The following examples are illustrative only. Replace both IDs and bodies with the approved versions. In .env.local wrap the array in single quotes. In a hosting settings form paste the JSON only.
 
-**Keep the app open for continuous processing.** Vercel cannot guarantee indefinite work after all tabs close without a scheduler. The current bounded callback may finish, remaining rows stay queued, and logging back in automatically resumes them. Background-tab throttling can slow continuation. This is safe resumability, not a promise of unattended processing with every client closed.
+    FAST2SMS_EXTRA_TEMPLATES='[{"id":"12345","label":"Service update","unpaid":false,"body":"Hello {{name}}, service is interrupted in {{area}}."},{"id":"12346","label":"Restored","unpaid":false,"body":"Service is restored in {{area}}."}]'
 
-The existing **Resume queue** button also processes a batch without recreating a campaign. Cancelled/deleted campaigns are not restarted. Authentication uses the existing Supabase operator session; no key is sent to browser code. An optional trusted machine request can authenticate with `Authorization: Bearer <WAHA_API_KEY>`, using that existing key. `GET /api/queue/process` only checks pending work; `POST` sends and must not be used as a health check.
+Replace each numbered placeholder with its corresponding field in order. Supported fields are {{name}}, {{area}}, {{amount}}, {{gpay}} and {{link}}. Use JSON \n for a line break. Set unpaid to true for a reminder using an unpaid list, false for customer and area messages. Only unpaid campaigns have an amount. Each placeholder occurrence supplies one variable. The actual delivered wording comes from Fast2SMS. Keep these previews synchronized with the approved templates. Extra templates support text bodies with sequential variables. Media headers and dynamic buttons need separate mappings.
 
-## Outcomes and duplicate prevention
+## Queue and delivery reports
 
-Successful WAHA responses save `SENT`, the message ID and `sent_at` immediately. NOWEB returns `key.id` in a Baileys message, as confirmed by the supplied PowerShell response. Complete keys are serialized using WAHA's own `fromMe_chatId_id[_participant]` convention, converting `@s.whatsapp.net` to `@c.us`, so `message.ack` IDs match. This uses returned key fields, never guesses from our request. Incomplete keys retain their raw `key.id`; existing string `id` and WEBJS `id._serialized` responses are also supported. Definite rejections save `FAILED` and the actual redacted error. Transport timeouts, 5xx and missing IDs are `UNKNOWN`, since WAHA may have already accepted the send. They are never blindly retried. Eligibility, payment and campaign stop state are rechecked before dispatch.
+Keep an authenticated tab open for automatic continuation. The optional single-batch worker uses npm run worker. An external scheduler may POST {} to /api/queue/process using Authorization Bearer with a separate QUEUE_SECRET. Unset secrets disable external access.
 
-Interrupted preparation with no send intent is safely requeued after the lease expires. Interrupted attempted sends are held as `UNKNOWN`. Legacy stale `SENDING` is also held for review. Campaigns with uncertainty end as `NEEDS_REVIEW`. Review WAHA history before any intentional resend; do not bulk reset unknown rows. Exactly-once delivery across independent systems is not guaranteed without WAHA idempotency support.
-
-Structured runtime logs contain batch/claim identifiers, counters and error codes, never recipient text or credentials. WAHA diagnostics add HTTP status, elapsed milliseconds, timeout budget, operation (sendText/sendImage/sessionStatus), and allowlisted response field names including `key` subfields. No response values, message IDs, URLs, headers or bodies are logged. Send errors are saved to `last_error`; preflight failures keep queued work and record diagnostics.
-
-## Optional delivery confirmation
-
-Sending and queue completion do not depend on webhooks. Without them, messages remain SENT after WAHA accepts them. For actual DELIVERED/READ confirmation, preserve the existing WAHA `default` session configuration and add a webhook:
-
-```json
-{
-  "url": "https://YOUR_PRODUCTION_DOMAIN/api/waha/webhook",
-  "events": ["message.ack"],
-  "customHeaders": [{"name": "X-Api-Key", "value": "YOUR_EXISTING_WAHA_API_KEY"}],
-  "retries": {"policy": "constant", "delaySeconds": 2, "attempts": 15}
-}
-```
-
-Use HTTPS for this webhook. The handler authenticates the existing API key, filters session/event, and merges duplicate/out-of-order acknowledgements by exact message ID. It retains acknowledgements arriving before the send response is saved. No separate webhook secret is used. No live WAHA configuration changes are made by this repository.
-
-## Verification
-
-Run `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`. Tests cover bounded mocked sends, API authentication, status writes, uncertainties, browser continuation, configured pacing and SQL recovery in an isolated PostgreSQL database. No real customer sends are part of verification.
-
-## NOWEB request comparison and verification
-
-The supplied successful PowerShell request uses POST `/api/sendText`, JSON `{session, chatId, text}`, and the `X-Api-Key` header with a 30-second timeout. The text-only application request matches those fields and endpoint. An explicitly selected or saved default image switches the application to POST `/api/sendImage` with `{session, chatId, file, caption}`; that is a different operation from the text-only PowerShell test. Both paths now parse NOWEB message keys.
-
-No additional SQL migration is needed for the NOWEB parsing/timeout fix when the queue RPCs are already installed. Redeploy the application. Existing UNKNOWN rows remain held for manual reconciliation: the new parser cannot reconstruct a response that was previously discarded, and these rows must not be requeued automatically.
-
-References checked: [WAHA NOWEB send implementation](https://github.com/devlikeapro/waha/blob/core/src/core/engines/noweb/session.noweb.core.ts), [WAHA message ID serialization](https://github.com/devlikeapro/waha/blob/core/src/core/engines/noweb/utils.ts), [Vercel duration configuration](https://vercel.com/docs/functions/configuring-functions/duration). The actual response shape was confirmed from the user's supplied PowerShell output; tests use synthetic replacements only.
+For delivery and read updates, generate a random FAST2SMS_WEBHOOK_SECRET and configure a [Fast2SMS Standard Webhook](https://docs.fast2sms.com/reference/whatsapp-webhook) for WhatsApp delivery updates using POST and JSON. Use https://YOUR_DOMAIN/api/fast2sms/webhook?token=YOUR_RANDOM_SECRET and include request_id, phone_number_id and status in the JSON body. Protect the URL and redact query strings in logs. Use a separate secret from the API key. Without this webhook, Sent means provider acceptance. Reconcile Unknown messages in Fast2SMS before resending.

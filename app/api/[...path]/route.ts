@@ -6,15 +6,19 @@ import {canClaimBefore,QUEUE_BUDGET_MS} from '@/lib/queue-timing';
 export const maxDuration=60;
 import { authorized, database } from '@/lib/db';
 import { customer,bill,month,safeCell } from '@/lib/domain';
-import { waha,session } from '@/lib/waha';
+import {approvedTemplate,messagingSettings,prepareSend} from '@/lib/fast2sms';
+import {currentHeader,saveHeader,signedHeader} from '@/lib/payment-header';
+import type {Template} from '@/lib/message-templates';
+
+function campaignBody(template:Template){
+ return template.body.replaceAll('{{gpay}}',()=>template.gpay).replaceAll('{{link}}',()=>template.link);
+}
 import { z } from 'zod';
-import {readDefaultImage,saveDefaultImage} from '@/lib/default-image-store';
-import {messageImage,validateImage} from '@/lib/message-image';
 import {queueResult} from '@/lib/queue-result';
 import {previewUnpaid,unpaidRecipient} from '@/lib/unpaid-upload';
 import {stopCampaign} from '@/lib/stop-campaign';
 import {queueUpload,queueBalanceReminders} from '@/lib/queue-upload';
-import {bulkPayment,paymentFilter} from '@/lib/payments';
+import {bulkPayment,paymentFilter,receiptAmount} from '@/lib/payments';
 import {areaAudience,readAllPages} from '@/lib/area-messaging';
 
 async function handle(req:Request,{params}:{params:Promise<{path:string[]}>}){try{
@@ -25,10 +29,18 @@ if(route==='login'&&req.method==='POST'){const data=z.object({email:z.string().e
 const db=await authorized();
 const body=req.method==='GET'?null:req.headers.get('content-type')?.includes('application/json')?await req.json():null;
 const result=async(q:PromiseLike<{data:unknown,error:unknown}>)=>{const r=await q;if(r.error)throw r.error;return Response.json(r.data);};
-if(route==='settings/default-image'&&req.method==='GET')return Response.json({image:await readDefaultImage()},{headers:{'Cache-Control':'no-store'}});
-if(route==='settings/default-image'&&req.method==='POST'){const input=z.object({image:messageImage.nullable()}).parse(body);const image=input.image?validateImage(input.image):null;await saveDefaultImage(image);return Response.json({image},{headers:{'Cache-Control':'no-store'}});}
+if(route==='settings/payment-header'&&['GET','POST'].includes(req.method)){
+ const storage=queueDatabase();
+ let name:string;
+ if(req.method==='POST'){
+  const file=(await req.formData()).get('image');
+  if(!(file instanceof File))throw new Error('Choose a JPEG or PNG image.');
+  name=await saveHeader(storage,file);
+ }else name=await currentHeader(storage);
+ return Response.json({url:await signedHeader(storage,name)},{headers:{'Cache-Control':'no-store'}});
+}
 if(route==='logout'){await db.auth.signOut();return Response.json({ok:true});}
-if(route==='waha/status')return Response.json(await waha('/api/sessions/'+encodeURIComponent(session())));
+if(route==='fast2sms/status'&&req.method==='GET')return Response.json(messagingSettings(),{headers:{'Cache-Control':'no-store'}});
 if(route==='collection-agents'&&req.method==='GET'){
  const rows=await readAllPages(async offset=>{
   const {data,error}=await db.from('customer_master').select('name').eq('kind','agent').order('name').range(offset,offset+99);
@@ -82,10 +94,11 @@ const rows=await readAllPages(async offset=>{
 }
 if(route==='imports/preview'){const form=await req.formData();const file=form.get('file');if(!(file instanceof File)||file.size>5000000)throw new Error('Choose an .xlsx file under 5 MB');const ExcelJS=await import('exceljs');const book=new ExcelJS.Workbook();await book.xlsx.load(await file.arrayBuffer());const sheet=book.worksheets[0];if(!sheet||sheet.rowCount>10001)throw new Error('Maximum 10,000 rows');const headers=(sheet.getRow(1).values as unknown[]).slice(1).map(String);const rows:Record<string,string>[]=[];sheet.eachRow((r,n)=>{if(n>1){const row:Record<string,string>={};headers.forEach((h,i)=>row[h]=r.getCell(i+1).text);rows.push(row);}});if(form.get('kind')==='UNPAID')return Response.json({rows:previewUnpaid(headers,rows)});const existing=await readAllPages(async offset=>{const r=await db.from('customers').select('customer_code').order('id').range(offset,offset+99);if(r.error)throw r.error;return r.data??[];},100000);return Response.json({headers,rows,existingCodes:existing.map(c=>c.customer_code)});}
 if(route==='unpaid/campaigns'&&req.method==='POST'){
- const input=z.object({id:z.string().uuid(),file_name:z.string().min(1).max(255),template:z.string().trim().min(1).max(4000),image:messageImage.nullish(),rows:z.array(unpaidRecipient).min(1).max(10000)}).parse(body);
+ const input=z.object({id:z.string().uuid(),file_name:z.string().min(1).max(255),message_id:z.string(),rows:z.array(unpaidRecipient).min(1).max(10000)}).parse(body);
  if(new Set(input.rows.map(row=>row.customer_code)).size!==input.rows.length)throw new Error('Select each STB / User ID only once.');
- if(input.image)validateImage(input.image);
- const saved=await db.from('campaigns').upsert({id:input.id,title:'Unpaid Excel - '+input.file_name,type:'PAYMENT_REMINDER',template:input.template,target_filter:{source:'UNPAID_UPLOAD',file_name:input.file_name,rows:input.rows,...(input.image?{image:input.image}:{})}},{onConflict:'id',ignoreDuplicates:true});
+ const template=approvedTemplate(input.message_id,true);
+ for(const row of input.rows)prepareSend(template,row,row.phone);
+ const saved=await db.from('campaigns').upsert({id:input.id,title:'Unpaid Excel - '+input.file_name,type:'PAYMENT_REMINDER',template:campaignBody(template),target_filter:{message_id:template.id,header:template.imageHeader?await currentHeader(queueDatabase()):undefined,source:'UNPAID_UPLOAD',file_name:input.file_name,rows:input.rows}},{onConflict:'id',ignoreDuplicates:true});
  if(saved.error)throw saved.error;
  return Response.json({id:input.id});
 }
@@ -94,8 +107,24 @@ if(route==='customers'&&req.method==='POST'){const saved=await db.from('customer
 if(path[0]==='customers'&&path[1]&&req.method==='PATCH')return result(db.from('customers').update(customer.partial().parse(body)).eq('id',z.string().uuid().parse(path[1])).select());
 if(route==='bills/mark-paid'&&req.method==='POST'){const input=bulkPayment.parse(body);return result(db.from('monthly_bills').update({payment_status:'PAID',unpaid_amount:0}).in('id',input.ids).eq('bill_month',input.bill_month).neq('payment_status','PAID').select('id,customer_id'));}
 if(path[0]==='bills'&&path[1]&&req.method==='PATCH')return result(db.from('monthly_bills').update(bill.partial().parse(body)).eq('id',z.string().uuid().parse(path[1])).select());
-if(route==='campaigns'&&req.method==='POST'){const data=z.object({title:z.string().min(1),type:z.enum(['PAYMENT_REMINDER','BREAKDOWN','MAINTENANCE','RESTORED','CUSTOM']),template:z.string().min(1).max(4000),bill_month:month.optional(),target_filter:z.object({source:z.literal('ACCOUNT_BALANCE').optional(),image:messageImage.optional(),area:z.string().optional(),agent:z.string().trim().min(1).max(1000).optional(),ids:z.array(z.string().uuid()).min(1).max(10000)})}).parse(body);if(data.target_filter.image)validateImage(data.target_filter.image);return result(db.from('campaigns').insert(data).select().single());}
-if(path[0]==='campaigns'&&path[2]==='send'&&req.method==='POST'){const input=z.object({confirmed:z.literal(true),allow_resend:z.boolean().default(false)}).parse(body);const status=await waha('/api/sessions/'+encodeURIComponent(session()));if(status.status!=='WORKING')throw new Error('WAHA session is not WORKING');const uploaded=await db.from('campaigns').select('target_filter').eq('id',path[1]).single();if(uploaded.error)throw uploaded.error;if(uploaded.data.target_filter?.source==='ACCOUNT_BALANCE'){const queued=await queueBalanceReminders(db,path[1]);if(queued.recipient_count)kickQueue(path[1]);return Response.json(queued);}if(uploaded.data.target_filter?.source==='UNPAID_UPLOAD'){const queued=await queueUpload(db,path[1]);kickQueue(path[1]);return Response.json(queued);}const queued=await db.rpc('queue_campaign',{campaign:path[1],allow_resend:input.allow_resend});if(queued.error)throw queued.error;const [campaign,deliveries]=await Promise.all([db.from('campaigns').select('target_filter').eq('id',path[1]).single(),db.from('message_deliveries').select('id',{count:'exact',head:true}).eq('campaign_id',path[1])]);if(campaign.error)throw campaign.error;if(deliveries.error)throw deliveries.error;const count=deliveries.count??0;if(count===0){const cancelled=await db.from('campaigns').update({status:'CANCELLED'}).eq('id',path[1]).eq('status','QUEUED');if(cancelled.error)throw cancelled.error;}kickQueue(path[1]);return Response.json(queueResult(campaign.data.target_filter?.ids?.length??0,count));}
+if(route==='receipts'&&req.method==='POST'){
+ const input=z.object({id:z.string().uuid(),customer_id:z.string().uuid(),message_id:z.string(),paid_amount:receiptAmount,confirmed:z.literal(true)}).parse(body);
+ const template=approvedTemplate(input.message_id,false,true);
+ const saved=await db.from('campaigns').upsert({
+  id:input.id,title:'Payment receipt',type:'PAYMENT_RECEIPT',template:template.body,
+  target_filter:{ids:[input.customer_id],message_id:template.id,paid_amount:input.paid_amount},
+ },{onConflict:'id',ignoreDuplicates:true});
+ if(saved.error)throw saved.error;
+ return Response.json({id:input.id});
+}
+if(route==='campaigns'&&req.method==='POST'){const data=z.object({title:z.string().min(1),type:z.enum(['PAYMENT_REMINDER','BREAKDOWN','MAINTENANCE','RESTORED','CUSTOM']),message_id:z.string(),bill_month:month.optional(),target_filter:z.object({source:z.literal('ACCOUNT_BALANCE').optional(),agent:z.string().trim().min(1).max(1000).optional(),area:z.string().optional(),ids:z.array(z.string().uuid()).min(1).max(10000)})}).parse(body);const {message_id,...campaign}=data;
+ const template=approvedTemplate(message_id,campaign.type==='PAYMENT_REMINDER');
+ return result(db.from('campaigns').insert({...campaign,template:campaignBody(template),target_filter:{...campaign.target_filter,message_id,header:template.imageHeader?await currentHeader(queueDatabase()):undefined}}).select().single());}
+if(path[0]==='campaigns'&&path[2]==='send'&&req.method==='POST'){const input=z.object({confirmed:z.literal(true),allow_resend:z.boolean().default(false)}).parse(body);const uploaded=await db.from('campaigns').select('target_filter,type,template').eq('id',path[1]).single();if(uploaded.error)throw uploaded.error;
+ const template=approvedTemplate(uploaded.data.target_filter?.message_id,uploaded.data.type==='PAYMENT_REMINDER',uploaded.data.type==='PAYMENT_RECEIPT');
+ if(campaignBody(template)!==uploaded.data.template)throw new Error('Template changed. Create a new campaign.');
+ if(uploaded.data.target_filter?.source==='ACCOUNT_BALANCE'){const queued=await queueBalanceReminders(db,path[1]);if(queued.recipient_count)kickQueue(path[1]);return Response.json(queued);}
+ if(uploaded.data.target_filter?.source==='UNPAID_UPLOAD'){const queued=await queueUpload(db,path[1]);kickQueue(path[1]);return Response.json(queued);}const queued=await db.rpc('queue_campaign',{campaign:path[1],allow_resend:input.allow_resend});if(queued.error)throw queued.error;const [campaign,deliveries]=await Promise.all([db.from('campaigns').select('target_filter').eq('id',path[1]).single(),db.from('message_deliveries').select('id',{count:'exact',head:true}).eq('campaign_id',path[1])]);if(campaign.error)throw campaign.error;if(deliveries.error)throw deliveries.error;const count=deliveries.count??0;if(count===0){const cancelled=await db.from('campaigns').update({status:'CANCELLED'}).eq('id',path[1]).eq('status','QUEUED');if(cancelled.error)throw cancelled.error;}kickQueue(path[1]);return Response.json(queueResult(campaign.data.target_filter?.ids?.length??0,count));}
 if(path[0]==='campaigns'&&['cancel','delete'].includes(path[2])&&req.method==='POST'){
  z.object({confirmed:z.literal(true)}).parse(body);const id=z.string().uuid().parse(path[1]);
  await stopCampaign(db,id,path[2]==='delete');
@@ -104,7 +133,7 @@ if(path[0]==='campaigns'&&['cancel','delete'].includes(path[2])&&req.method==='P
 if(path[0]==='campaigns'&&path[2]==='results'&&req.method==='GET'){
  const id=z.string().uuid().parse(path[1]);const found=await db.from('campaigns').select('id,title,status,created_at,target_filter').eq('id',id).neq('status','DELETED').maybeSingle();
  if(found.error)throw found.error;if(!found.data)return Response.json({error:'This message history was deleted or could not be found.'},{status:404});
- const rows=await readAllPages(async offset=>{const r=await db.from('message_deliveries').select('id,status,recipient_phone,rendered_message,last_error,sent_at,waha_message_id,delivered_at,read_at,created_at,customers(name,customer_code,cin,area)').eq('campaign_id',id).order('created_at').order('id').range(offset,offset+99);if(r.error)throw r.error;return r.data??[];},100000);
+ const rows=await readAllPages(async offset=>{const r=await db.from('message_deliveries').select('id,status,recipient_phone,rendered_message,last_error,sent_at,provider_message_id,delivered_at,read_at,created_at,customers(name,customer_code,cin,area)').eq('campaign_id',id).order('created_at').order('id').range(offset,offset+99);if(r.error)throw r.error;return r.data??[];},100000);
  const {target_filter,...campaign}=found.data;
  const snapshot=new Map<string,{name:string;customer_code:string;cin?:string;area:string}>((target_filter?.rows??[]).map((r:{name:string;customer_code:string;cin?:string;area:string})=>[r.customer_code,{name:r.name,customer_code:r.customer_code,cin:r.cin,area:r.area}]));
  return Response.json({campaign,rows:rows.map(row=>{const contact=Array.isArray(row.customers)?row.customers[0]:row.customers;return {...row,customers:snapshot.has(contact?.customer_code)?{...snapshot.get(contact.customer_code),cin:snapshot.get(contact.customer_code)?.cin||contact?.cin}:contact};})});

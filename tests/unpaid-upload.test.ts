@@ -78,19 +78,20 @@ test('balance reminders use current balances and queue only selected eligible de
 test('only selected upload rows queue; retry is idempotent and a fresh upload sends again',async()=>{
  const {db,tables,interrupt}=fakeDatabase();
  tables.customers.push({id:'a',customer_code:'A',name:'Old name',phone:'919999999999',is_active:true,opted_out:false},{id:'b',customer_code:'B',is_active:true,opted_out:false});
- const campaign={id:'first',status:'DRAFT',template:'Hi {{name}}, {{amount}}',target_filter:{source:'UNPAID_UPLOAD',rows:[person('A')]}};
+ const campaign={id:'first',status:'DRAFT',template:'Hi {{name}}, {{amount}}',target_filter:{source:'UNPAID_UPLOAD',message_id:'42',rows:[person('A')]}};
  tables.campaigns.push(campaign);
  interrupt();await assert.rejects(queueUpload(db,'first'),/Interrupted/);assert.equal(campaign.status,'DRAFT');
  assert.equal((await queueUpload(db,'first')).recipient_count,1);
  assert.equal((await queueUpload(db,'first')).recipient_count,1);assert.equal(tables.message_deliveries.length,1);
  assert.equal(tables.message_deliveries[0].customer_id,'a');assert.equal(tables.message_deliveries[0].recipient_phone,'919876543210');
+ assert.deepEqual(tables.message_deliveries[0].template_data,{id:'42',unpaid:true,name:'New name',area:'',unpaid_amount:450});
  assert.equal(tables.customers[0].name,'Old name');
  tables.campaigns.push({...campaign,id:'second',status:'DRAFT'});
  await queueUpload(db,'second');assert.equal(tables.message_deliveries.length,2);
 });
 test('opted-out customers are skipped and an empty campaign completes',async()=>{
  const {db,tables}=fakeDatabase();tables.customers.push({id:'a',customer_code:'A',is_active:true,opted_out:true});
- tables.campaigns.push({id:'first',status:'DRAFT',template:'Hi',target_filter:{source:'UNPAID_UPLOAD',rows:[person('A')]}});
+ tables.campaigns.push({id:'first',status:'DRAFT',template:'Hi',target_filter:{source:'UNPAID_UPLOAD',message_id:'42',rows:[person('A')]}});
  assert.deepEqual(await queueUpload(db,'first'),{recipient_count:0,skipped_count:1});assert.equal(tables.campaigns[0].status,'COMPLETED');
 });
 

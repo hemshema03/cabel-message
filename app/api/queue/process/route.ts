@@ -22,7 +22,7 @@ export async function POST(req:Request){
  const deadline=Date.now()+QUEUE_BUDGET_MS;
  try{
   const bearer=req.headers.get('authorization');
-  if(bearer){if(!equalSecret(bearer,`Bearer ${process.env.WAHA_API_KEY??''}`)||!process.env.WAHA_API_KEY)return Response.json({error:'Unauthorized'},{status:401});}
+  if(bearer){if(!equalSecret(bearer,`Bearer ${process.env.QUEUE_SECRET??''}`)||!process.env.QUEUE_SECRET)return Response.json({error:'Unauthorized'},{status:401});}
   else await authorized();
   const input=z.object({campaignId:z.string().uuid().optional()}).parse(await req.json());
   return Response.json(await processQueue(queueDatabase(),{...input,deadline}));

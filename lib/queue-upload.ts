@@ -25,7 +25,9 @@ export async function queueUpload(db:SupabaseClient,id:string){
    const deliveries=batch.flatMap(row=>{
     const contact=lookup.data?.find(c=>c.customer_code===row.customer_code);
     if(!contact)throw new Error('Unable to find an uploaded customer. Try sending again.');
-    const delivery=uploadDelivery(id,row,contact,campaign.template);return delivery?[delivery]:[];
+    const delivery=uploadDelivery(id,row,contact,campaign.template);return delivery?[{...delivery,template_data:{
+     id:campaign.target_filter.message_id,unpaid:true,name:row.name,area:row.area,unpaid_amount:row.unpaid_amount,
+    }}]:[];
    });
    if(deliveries.length){const saved=await db.from('message_deliveries').upsert(deliveries,{onConflict:'campaign_id,customer_id',ignoreDuplicates:true});if(saved.error)throw saved.error;}
   }
@@ -64,6 +66,7 @@ export async function queueBalanceReminders(db:SupabaseClient,id:string){
    for(const row of data??[]){
     if(Number(row.balance)<=0||!row.is_active||row.opted_out||!/^[1-9]\d{10,14}$/.test(row.phone))continue;
     deliveries.push({campaign_id:id,customer_id:row.id,recipient_phone:row.phone,
+     template_data:{id:campaign.target_filter.message_id,unpaid:true,name:row.name,area:row.area||'your area',unpaid_amount:row.balance},
      rendered_message:render(campaign.template,{name:row.name,area:row.area||'your area',amount:String(row.balance)}),status:'QUEUED'});
    }
   }

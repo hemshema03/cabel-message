@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import ts from 'typescript';
-const files=['components/workspace.tsx','components/login-form.tsx','components/area-messaging.tsx','components/import-recipients.tsx','components/message-attachment.tsx'];
+const files=['components/workspace.tsx','components/login-form.tsx','components/agent-messaging.tsx','components/import-recipients.tsx'];
 for(const file of files){
  let source=fs.readFileSync(file,'utf8');const tree=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);const edits=[];
  function visit(node){

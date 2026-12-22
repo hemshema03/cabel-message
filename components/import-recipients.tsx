@@ -2,10 +2,8 @@
 import toast from "react-hot-toast";
 import { useState, useRef } from "react";
 import Link from "next/link";
-import MessageAttachment, { AttachmentPreview } from "./message-attachment";
-import { useMessageImage } from "./use-message-image";
-import { render } from "@/lib/domain";
-import { defaultPaymentReminder } from "@/lib/message-templates";
+import {useTemplate} from "./template-picker";
+import {fillTemplate} from "@/lib/message-templates";
 export type Recipient = {
   id: string;
   profile?: { agent?: string };
@@ -17,6 +15,7 @@ export type Recipient = {
   is_active: boolean;
   opted_out: boolean;
   unpaid_amount?: number;
+  balance?: number;
   payment_status?: string;
   bill_month?: string;
 };
@@ -54,7 +53,9 @@ export default function ImportRecipients({
   accountBalances?: boolean;
   announcement?: boolean;
 }) {
-  const canSelect = (r: Recipient) => eligible(r, unpaid) && (!(accountBalances || announcement) || /^[1-9]\d{10,14}$/.test(r.phone));
+  const {template,picker}=useTemplate(unpaid);
+  const reminder=!!template?.unpaid;
+  const canSelect = (r: Recipient) => eligible(r, unpaid) && (!reminder || Number(r.unpaid_amount ?? r.balance) > 0) && /^[1-9]\d{10,14}$/.test(r.phone);
   const [selected, setSelected] = useState(() =>
     accountBalances ? [] : rows.filter(canSelect).map((r) => r.id),
   );
@@ -67,24 +68,6 @@ export default function ImportRecipients({
   const lock = useRef(false);
   const [allowResend, setAllowResend] = useState(false);
   const [queueSummary, setQueueSummary] = useState("");
-  const {
-    image,
-    setImage,
-    resetImage,
-    defaultImage,
-    usingDefault,
-    loading: imageLoading,
-    error: imageError,
-    retry: retryImage,
-    setReading,
-  } = useMessageImage();
-  const [template, setTemplate] = useState(
-    directory
-      ? ""
-      : unpaid
-        ? defaultPaymentReminder
-        : "Dear {{name}}, cable TV service in {{area}} is temporarily unavailable. We are working to restore it. Thank you for your patience.",
-  );
   const selectedIds = new Set(selected);
   const recipients = rows.filter(
     (r) => selectedIds.has(r.id) && canSelect(r),
@@ -94,18 +77,7 @@ export default function ImportRecipients({
       .toLowerCase()
       .includes(search.toLowerCase()),
   );
-  const message = (r: Recipient) =>
-    render(template, {
-      name: r.name,
-      area: r.area || "your area",
-      amount: String(r.unpaid_amount ?? 0),
-      month: r.bill_month
-        ? new Date(r.bill_month + "-01T12:00:00").toLocaleDateString("en-IN", {
-            month: "long",
-            year: "numeric",
-          })
-        : "",
-    });
+  const message=(r:Recipient)=>template?fillTemplate(template,{...r,unpaid_amount:r.unpaid_amount ?? r.balance}).message:"";
   if (done)
     return (
       <section className="sv-panel">
@@ -143,6 +115,8 @@ export default function ImportRecipients({
       )}
       {!review ? (
         <>
+          {picker}
+          {reminder&&<p>Only customers with an outstanding balance can receive this reminder. Balances are checked again when messages are queued.</p>}
           <div className="flex flex-wrap items-center gap-2 [&>input]:max-w-xs [&>select]:max-w-xs">
             <input className="sv-field"
               aria-label="Find recipient"
@@ -178,9 +152,8 @@ export default function ImportRecipients({
                   <th className="sv-th">Send</th>
                   {(accountBalances || announcement) && <th className="sv-th">Customer ID</th>}
                   <th className="sv-th">Customer</th>
-                  <th className="sv-th">CIN</th>
                   <th className="sv-th">Phone</th>
-                  <th className="sv-th">{unpaid ? "Amount due" : "Area"}</th>
+                  <th className="sv-th">{reminder ? "Amount due" : "Area"}</th>
                   <th className="sv-th">Eligibility</th>
                 </tr>
               </thead>
@@ -204,9 +177,8 @@ export default function ImportRecipients({
                     </td>
                     {(accountBalances || announcement) && <td className="sv-td">{r.customer_code}</td>}
                     <td className="sv-td">{r.name}</td>
-                    <td className="sv-td">{r.cin || "?"}</td>
                     <td className="sv-td">{r.phone}</td>
-                    <td className="sv-td">{unpaid ? `₹${r.unpaid_amount}` : r.area}</td>
+                    <td className="sv-td">{reminder ? `₹${r.unpaid_amount ?? r.balance ?? 0}` : r.area}</td>
                     <td className="sv-td">
                       {canSelect(r)
                         ? "Eligible"
@@ -234,42 +206,15 @@ export default function ImportRecipients({
               <></>
             </div>
           )}
-          <>
-            {imageLoading && <p role="status">Loading message image?</p>}
-            {imageError && (
-              <p className="border-l-4 border-sv-red bg-red-50 px-3 py-2 text-red-900" role="alert">
-                {imageError.message}{" "}
-                <button className="cursor-pointer text-sv-primary underline underline-offset-2" onClick={retryImage}>
-                  Try again
-                </button>
-              </p>
-            )}
-            <MessageAttachment
-              image={image}
-              onChange={setImage}
-              onBusyChange={setReading}
-              defaultImage={defaultImage}
-              usingDefault={usingDefault}
-              onUseDefault={resetImage}
-            />
-          </>
-          <label className="sv-label">
-            {image ? "Your message / image caption" : "Your message"}
-            <textarea className="sv-field h-auto min-h-20 resize-y"
-              value={template}
-              maxLength={4000}
-              onChange={(e) => setTemplate(e.target.value)}
-            />
-          </label>
+
+          {template&&recipients[0]&&<p className="whitespace-pre-wrap">{message(recipients[0])}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-sv-grid-border bg-white p-2">
             <button
               className="sv-button bg-sv-primary text-white"
               disabled={
-                imageLoading ||
-                !!imageError ||
                 !recipients.length ||
                 recipients.length > 10000 ||
-                !template.trim()
+                !template
               }
               onClick={() => setReview(true)}
             >
@@ -288,7 +233,6 @@ export default function ImportRecipients({
                 : "Already-reminded customers are skipped. To contact them again, go back and enable Send another reminder this month."
               : "Inactive and opted-out customers are excluded when queued."}
           </p>
-          {image && <AttachmentPreview image={image} />}
           <div className="max-h-[60dvh] overflow-auto">
             {recipients.map((r) => (
               <article className="border border-sv-grid-border bg-sv-page p-3 whitespace-pre-wrap" key={r.id}>
@@ -301,8 +245,7 @@ export default function ImportRecipients({
           </div>
           {!ready && (
             <p className="border-l-4 border-sv-yellow bg-amber-50 px-3 py-2 text-amber-950">
-              WhatsApp must be connected before sending. Check Settings, then
-              return here.
+              Check Fast2SMS configuration in Settings.
             </p>
           )}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-sv-grid-border bg-white p-2">
@@ -316,14 +259,13 @@ export default function ImportRecipients({
             <button
               className="sv-button bg-sv-primary text-white"
               disabled={
-                imageLoading ||
-                !!imageError ||
+                !template ||
                 busy ||
                 !ready ||
                 !recipients.length
               }
               onClick={async () => {
-                if (lock.current) return;
+                if (lock.current || !template) return;
                 lock.current = true;
                 setBusy(true);
                 setError("");
@@ -336,16 +278,15 @@ export default function ImportRecipients({
                           ? `Payment reminders ${recipients[0].bill_month}`
                           : "Customer service update") +
                         (targetAgent ? ` - ${targetAgent}` : ""),
-                      type: unpaid
+                      type: reminder
                         ? "PAYMENT_REMINDER"
                         : directory
                           ? "CUSTOM"
                           : "BREAKDOWN",
-                      template,
+                      message_id:template.id,
                       bill_month: unpaid ? recipients[0].bill_month : undefined,
                       target_filter: {
-                        ...(accountBalances ? { source: "ACCOUNT_BALANCE" } : {}),
-                        ...(image ? { image } : {}),
+                        ...((accountBalances || (reminder && !unpaid)) ? { source: "ACCOUNT_BALANCE" } : {}),
                         ids: recipients.map((r) => r.id),
                         ...(targetAgent ? { agent: targetAgent } : {}),
                       },

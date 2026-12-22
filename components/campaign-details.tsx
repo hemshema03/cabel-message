@@ -111,7 +111,7 @@ export default function CampaignDetails({ id }: { id: string }) {
             </div>
             <p className="text-sm leading-relaxed text-sv-muted">
               Sent means
-              WAHA accepted the message; delivered and read are confirmed by
+              the provider accepted the message. Delivery and read updates require
               WhatsApp acknowledgements. Unknown outcomes require review before
               any resend.
             </p>
@@ -245,8 +245,8 @@ export default function CampaignDetails({ id }: { id: string }) {
                               {row.rendered_message}
                             </p>
                             {row.last_error && <p>{row.last_error}</p>}
-                            {row.waha_message_id && (
-                              <p>WAHA ID: {row.waha_message_id}</p>
+                            {row.provider_message_id && (
+                              <p>Provider ID: {row.provider_message_id}</p>
                             )}
                             {row.delivered_at && (
                               <p>
