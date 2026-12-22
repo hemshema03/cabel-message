@@ -44,6 +44,7 @@ export default function ImportRecipients({
   directory = false,
   accountBalances = false,
   announcement = false,
+  showImage = true,
 }: {
   rows: Recipient[];
   unpaid: boolean;
@@ -52,8 +53,9 @@ export default function ImportRecipients({
   directory?: boolean;
   accountBalances?: boolean;
   announcement?: boolean;
+  showImage?: boolean;
 }) {
-  const {template,picker}=useTemplate(unpaid);
+  const {template,picker}=useTemplate(unpaid,showImage);
   const reminder=!!template?.unpaid;
   const canSelect = (r: Recipient) => eligible(r, unpaid) && (!reminder || Number(r.unpaid_amount ?? r.balance) > 0) && /^[1-9]\d{10,14}$/.test(r.phone);
   const [selected, setSelected] = useState(() =>

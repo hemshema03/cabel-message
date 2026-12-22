@@ -279,7 +279,7 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
             </div>
           )}
           {["accounts", "masters"].includes(panel) && (
-            <CustomerAccounts masterPage={panel === "masters"} ready={ready} />
+            <CustomerAccounts masterPage={panel === "masters"} />
           )}
           {panel === "dashboard" && <Dashboard />}
           {panel === "unpaid" && <>

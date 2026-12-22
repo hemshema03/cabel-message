@@ -9,7 +9,8 @@ import {
   type ReactNode,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import ImportRecipients from "./import-recipients";
+import {useRouter} from "next/navigation";
+import {messageSelectionKey} from "@/lib/message-selection";
 import TamilNameInput, { TamilSearchMic } from "./tamil-name-input";
 import {
   accountForm,
@@ -552,11 +553,10 @@ function Profile({
 }
 export default function CustomerAccounts({
   masterPage,
-  ready,
 }: {
   masterPage: boolean;
-  ready: boolean;
 }) {
+  const router=useRouter();
   const [category, setCategory] = useState<Master["kind"] | "street" | null>(
     null,
   );
@@ -587,7 +587,6 @@ export default function CustomerAccounts({
   const [descending, setDescending] = useState(false);
   const [draftDescending, setDraftDescending] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
-  const [compose, setCompose] = useState(false);
   const [busy, setBusy] = useState(false);
   const [balanceEdit, setBalanceEdit] = useState<{ id: string; value: string; expected: number } | null>(null);
   const [agentEdit, setAgentEdit] = useState<{ original: string; name: string } | null>(null);
@@ -848,7 +847,6 @@ export default function CustomerAccounts({
       if (paid.size)
         toast.success("Payment recorded for " + paid.size + " customer(s).");
       setSelected((ids) => ids.filter((id) => !paid.has(id)));
-      setCompose(false);
       setBusy(false);
       void invalidateCustomerData().catch(() => toast.error("Could not refresh customer data. Refresh the page to see the latest balances."));
     }
@@ -1108,7 +1106,7 @@ export default function CustomerAccounts({
             </details>
             <div className="grid grid-cols-2 gap-2 py-4 text-center"><div><strong className="text-[#ff2675]">{currency.format(monthlyRent(row.monthly_rent, row.channel_fee, row.discount))}</strong><p className="mt-1 text-[10px] tracking-wide text-gray-500">Monthly Subscription</p></div><div><strong className="text-red-500">{currency.format(row.balance)}</strong><p className="mt-1 text-[10px] tracking-wide text-gray-500">Outstanding Amount</p></div></div>
             <div className="flex gap-2"><button type="button" className="min-h-10 flex-1 rounded-full bg-[#4053b5] text-sm font-semibold text-white shadow disabled:opacity-50" disabled={busy || row.balance <= 0} onClick={() => { setMobileDetails(null); setError(""); setPayment({ row, amount: String(row.balance) }); }}>+ Payment</button></div>
-            <details className="mt-3 text-sm"><summary className="cursor-pointer text-gray-500">More actions</summary><div className="mt-2 flex flex-wrap items-center gap-3"><label className="flex items-center gap-2"><input type="checkbox" checked={selected.includes(row.id)} disabled={busy} onChange={(event) => { setCompose(false); setSelected(event.target.checked ? [...selected, row.id] : selected.filter((id) => id !== row.id)); }} /> Select for bulk actions</label><button type="button" className="text-red-600 underline" disabled={busy} onClick={() => { if (confirm("Delete " + row.name + " (" + row.customer_code + ") and their bills?")) void save({ action: "delete", id: row.id }, () => setMobileDetails(null)); }}>Delete customer</button></div></details>
+            <details className="mt-3 text-sm"><summary className="cursor-pointer text-gray-500">More actions</summary><div className="mt-2 flex flex-wrap items-center gap-3"><label className="flex items-center gap-2"><input type="checkbox" checked={selected.includes(row.id)} disabled={busy} onChange={(event) => { setSelected(event.target.checked ? [...selected, row.id] : selected.filter((id) => id !== row.id)); }} /> Select for bulk actions</label><button type="button" className="text-red-600 underline" disabled={busy} onClick={() => { if (confirm("Delete " + row.name + " (" + row.customer_code + ") and their bills?")) void save({ action: "delete", id: row.id }, () => setMobileDetails(null)); }}>Delete customer</button></div></details>
           </div>
         </Popup>;
       })()}
@@ -1208,7 +1206,7 @@ export default function CustomerAccounts({
           <button type="button" className="sv-button border-sv-border bg-white text-sv-text" aria-pressed={mobileSelect} onClick={() => { setMobileSelect(!mobileSelect); if (!mobileSelect) setMobileTools(true); }}>
             {mobileSelect ? "Done selecting" : "Select customers"} ({selected.length})
           </button>
-          {mobileSelect && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={allMatchingSelected} disabled={busy || (!filtered.length && !selected.length)} ref={(input) => { if (input) input.indeterminate = !allMatchingSelected && selectedMatching > 0; }} onChange={(event) => { setCompose(false); setSelected(event.target.checked ? [...new Set([...selected, ...filtered.map((row) => row.id)])] : selected.filter(id => !filtered.some(row => row.id === id))); }} /> Select all matching</label>}
+          {mobileSelect && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={allMatchingSelected} disabled={busy || (!filtered.length && !selected.length)} ref={(input) => { if (input) input.indeterminate = !allMatchingSelected && selectedMatching > 0; }} onChange={(event) => { setSelected(event.target.checked ? [...new Set([...selected, ...filtered.map((row) => row.id)])] : selected.filter(id => !filtered.some(row => row.id === id))); }} /> Select all matching</label>}
         </div>
         <div className="grid grid-cols-4 gap-1 md:hidden">
           <button type="button" className="min-h-11 rounded bg-[#a82360] px-1 text-xs font-semibold text-white" onClick={() => setMobileTools(!mobileTools)} aria-expanded={mobileTools}>Actions</button>
@@ -1284,10 +1282,11 @@ export default function CustomerAccounts({
               className="sv-button bg-sv-purple text-white"
               disabled={busy || !chosen.length}
               onClick={() => {
-                setCompose(true);
-                requestAnimationFrame(() =>
-                  document.getElementById("account-compose")?.scrollIntoView(),
-                );
+                if(chosen.length>10000){setError('Select up to 10,000 customers per message campaign.');return;}
+                try {
+                  sessionStorage.setItem(messageSelectionKey,JSON.stringify(chosen.map(customer=>customer.id)));
+                  router.push('/accounts/message');
+                } catch { setError('Could not open messaging. Please allow browser storage and try again.'); }
               }}
             >
               <span aria-hidden="true">&#9993;</span> WhatsApp ({chosen.length})
@@ -1422,7 +1421,7 @@ export default function CustomerAccounts({
           {visible.map((row) => {
             const form = accountForm(row);
             return <div key={row.id} className="flex items-stretch gap-2 rounded-md bg-[#505b6c] text-white shadow-sm">
-              {mobileSelect && <label className="flex items-center pl-3"><input type="checkbox" className="size-5" aria-label={"Select " + row.customer_code} disabled={busy} checked={selected.includes(row.id)} onChange={(event) => { setCompose(false); setSelected(event.target.checked ? [...selected, row.id] : selected.filter(id => id !== row.id)); }} /></label>}
+              {mobileSelect && <label className="flex items-center pl-3"><input type="checkbox" className="size-5" aria-label={"Select " + row.customer_code} disabled={busy} checked={selected.includes(row.id)} onChange={(event) => { setSelected(event.target.checked ? [...selected, row.id] : selected.filter(id => id !== row.id)); }} /></label>}
               <button type="button" className="block min-h-24 min-w-0 flex-1 p-3 text-left" onClick={() => { const menu = document.getElementById("mobile-columns") as HTMLDetailsElement | null; if (menu) menu.open = false; setMobileDetails(row.id); }}>
               <span className="flex items-start gap-2"><span aria-label={row.is_active ? "Active" : "Inactive"} className={`mt-1.5 size-3 shrink-0 rounded-full ${row.is_active ? "bg-[#4caf50]" : "bg-gray-400"}`} /><strong className="break-words text-lg leading-tight">{row.name}</strong></span>
               <span className="mt-2 flex justify-between gap-2"><span>ID : {row.customer_code}</span><strong className="text-[#ffeb3b]">{currency.format(row.balance)}</strong></span>
@@ -1436,7 +1435,7 @@ export default function CustomerAccounts({
               <tr>
                 <th className="sv-th" scope="col">
                   <label className="inline-flex items-center justify-center gap-2">
-                    <input type="checkbox" className="size-4 accent-sv-primary" aria-label="Select all matching customers; uncheck to clear selection" ref={(input) => { if (input) input.indeterminate = !allMatchingSelected && selected.length > 0; }} checked={allMatchingSelected} disabled={busy || (!filtered.length && !selected.length)} onChange={(event) => { setCompose(false); setSelected(event.target.checked && filtered.length ? [...new Set([...selected, ...filtered.map((row) => row.id)])] : []); }} />
+                    <input type="checkbox" className="size-4 accent-sv-primary" aria-label="Select all matching customers; uncheck to clear selection" ref={(input) => { if (input) input.indeterminate = !allMatchingSelected && selected.length > 0; }} checked={allMatchingSelected} disabled={busy || (!filtered.length && !selected.length)} onChange={(event) => { setSelected(event.target.checked && filtered.length ? [...new Set([...selected, ...filtered.map((row) => row.id)])] : []); }} />
                     Select
                   </label>
                 </th>
@@ -1495,8 +1494,7 @@ export default function CustomerAccounts({
                         disabled={busy}
                         checked={selected.includes(row.id)}
                         onChange={(e) => {
-                          setCompose(false);
-                          setSelected(
+                                              setSelected(
                             e.target.checked
                               ? [...selected, row.id]
                               : selected.filter((id) => id !== row.id),
@@ -1653,17 +1651,7 @@ export default function CustomerAccounts({
         <button type="button" aria-label="Add customer" disabled={busy} className="fixed bottom-[82px] right-4 z-20 grid size-14 place-items-center rounded-full bg-[#ff2675] text-3xl text-white shadow-lg md:hidden" onClick={() => { setError(""); setEditor({ form: blankForm() }); }}>+</button>
         <div className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-2 bg-gradient-to-r from-[#ed1460] to-[#6335a7] pb-[env(safe-area-inset-bottom)] text-center text-white shadow-lg md:hidden"><div className="p-2"><strong className="block text-lg">{filtered.length}</strong><span className="text-xs">Customers</span></div><div className="border-l border-white/30 p-2"><strong className="block text-lg">{currency.format(filtered.reduce((sum, row) => sum + Number(row.balance), 0))}</strong><span className="text-xs">Outstanding</span></div></div>
       </section>
-      {compose && chosen.length > 0 && (
-        <div id="account-compose">
-          <ImportRecipients
-            key={chosen.map((r) => r.id).join(",")}
-            rows={chosen}
-            directory
-            unpaid={false}
-            ready={ready}
-          />
-        </div>
-      )}
+
     </>
   );
 }
