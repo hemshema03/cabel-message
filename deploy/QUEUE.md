@@ -9,27 +9,24 @@
 | --- | --- |
 | FAST2SMS_API_KEY | Fast2SMS API key, kept on the server |
 | FAST2SMS_PHONE_NUMBER_ID | WhatsApp Manager WABA Phone Number ID for the sending number |
-| FAST2SMS_PAYMENT_MESSAGE_ID | Numeric Fast2SMS Message ID for the bold Tamil reminder |
-| FAST2SMS_PLAIN_MESSAGE_ID | Distinct numeric ID for the plain Tamil reminder |
 | FAST2SMS_RECEIPT_MESSAGE_ID | Numeric ID for the English payment confirmation |
 | GPAY_NUMBER | Business GPay mobile number |
 | PAYMENT_LINK | Shared HTTPS payment URL |
+
+Operators can update the GPay number and HTTPS payment link in Settings. Saved values are stored in the private Supabase Storage bucket `payment-settings` and override the environment defaults. The service role creates the bucket on the first save. Existing campaigns are checked against the current details and may require recreation after a change.
 
 The [Simple API](https://docs.fast2sms.com/reference/send-template-message) takes the Message ID and pipe-separated variables. The two older reminder previews use the customer name, unpaid amount without the rupee sign, GPay number and payment URL in that order. Indian mobile numbers are sent as ten digits. Use a payment link that works for all recipients. The app does not generate individual invoices.
 
 ## Tamil payment request (51984)
 
-Choose payment_request under Unpaid bills. Its three values are customer name, balance and GPay number. Fast2SMS supplies the approved Open payment link button, registered as https://paypakka.com/download. No fourth body value is sent.
+Choose payment_request under Unpaid bills. Its three values are customer name, balance and GPay number. The payment button receives PAYMENT_LINK separately from the body variables. Verify the configured link before sending.
 
 Settings → Default image lets an operator replace the banner. Supabase Storage uses a private payment-request-headers bucket (JPEG/PNG, 3 MB) and a 51984 folder. Create this bucket before the first upload on a new project. Each campaign keeps the image version selected at creation. The worker generates temporary signed URLs at dispatch. Keep earlier files while their campaigns are pending.
 
-## Sending receipts and reminders
+## Sending reminders
 
-The English receipt uses Message ID 51981. The two older Tamil reminders remain locked during review. Keep FAST2SMS_PAYMENT_APPROVED and FAST2SMS_PLAIN_APPROVED false until the corresponding template is approved. After confirmation, enter that template's numeric Message ID and set only its approval flag to true, then restart or redeploy. The app does not automatically unlock a template.
 
-The older reminders use the same four values. Choose one in Unpaid bills. The supplied PayPakka link opens its Google Play listing. Confirm both template IDs have four variables in the approved order. If the plain version is only a preview of the bold one, leave FAST2SMS_PLAIN_MESSAGE_ID blank and use the bold version.
 
-To send the English confirmation, open customer messaging, choose English payment receipt (51981), select one customer, enter the amount actually received and verify the preview. The receipt has one amount variable. This action sends a message only and leaves billing records unchanged.
 
 ## Optional additional templates
 

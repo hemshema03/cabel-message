@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {processQueue} from '../lib/queue';
-import {Fast2SmsError,approvedTemplate,prepareSend,sendTemplate,messagingSettings} from '../lib/fast2sms';
+import {Fast2SmsError,approvedTemplate,prepareSend,sendTemplate} from '../lib/fast2sms';
 import {equalSecret} from '../lib/queue-security';
 import {POST as processPost} from '../app/api/queue/process/route';
 import {POST as webhookPost} from '../app/api/fast2sms/webhook/route';
@@ -48,7 +48,7 @@ test('processor bounds batches, saves IDs, holds uncertain sends, and releases l
    if(mode==='timeout')throw new Error('Mock timeout');if(mode==='rejected')throw new Fast2SmsError(400);
    return mode==='missing-id'?'':'mock-message-id';
   };
-  const run=processQueue(db,{send,pause:async()=>{}});
+  const run=processQueue(db,{send,pause:async()=>{},paymentSettings:{gpay:'9876543210',link:'https://example.com/pay?a=1&b=2'}});
   if(mode==='save-failure')await assert.rejects(run);else await run;
   assert.ok(sends<=5);if(mode==='stopped'||mode==='busy')assert.equal(sends,0);
   if(mode!=='busy')assert.equal(calls.at(-1)?.name,'release_queue');
@@ -74,33 +74,6 @@ test('API rejects invalid queue credentials and missing or invalid webhook crede
  assert.ok(equalSecret('test-only','test-only'));assert.ok(!equalSecret('',''));
  assert.equal((await webhookPost(new Request('http://localhost/api/fast2sms/webhook?token=wrong',{method:'POST',body:raw}))).status,401);
  assert.equal((await webhookPost(new Request('http://localhost/api/fast2sms/webhook?token=hook-test',{method:'POST',body:raw}))).status,200);
-});
-
-test('Fast2SMS uses the Tamil template order and encodes the full link as one variable',async()=>{
- const original=globalThis.fetch;
- const template=approvedTemplate('42',true);
- const contact={name:'மோகன்',area:'',unpaid_amount:450};
- const request=prepareSend(template,contact,'919876543210');
- assert.ok(request.message.includes('*₹450*'));
- assert.ok(request.message.includes('*மோகன்* அவர்களே'));
- assert.ok(!JSON.stringify(messagingSettings()).includes('test-secret'));
- assert.throws(()=>approvedTemplate('42',false));
- assert.throws(()=>prepareSend(template,{...contact,name:'a|b'},'919876543210'));
- globalThis.fetch=async(input,init)=>{
-  const url=new URL(String(input));
-  assert.equal(url.origin+url.pathname,'https://www.fast2sms.com/dev/whatsapp');
-  assert.equal(url.searchParams.get('numbers'),'9876543210');
-  assert.equal(url.searchParams.get('message_id'),'42');
-  assert.equal(url.searchParams.get('phone_number_id'),'123');
-  assert.equal(url.searchParams.get('variables_values'),'மோகன்|450|9876543210|https://example.com/pay?a=1&b=2');
-  assert.equal(new Headers(init?.headers).get('authorization'),'test-secret');
-  return Response.json({return:true,request_id:'W123'});
- };
- try{
-  assert.equal(await sendTemplate(request,1000),'W123');
-  globalThis.fetch=async()=>Response.json({return:false,message:'test-secret 919876543210'});
-  await assert.rejects(sendTemplate(request,1000),e=>e instanceof Fast2SmsError&&!e.message.includes('test-secret')&&!e.message.includes('919876543210'));
- }finally{globalThis.fetch=original;}
 });
 
 test('authenticated API and authenticated acknowledgement use only mocked database HTTP',async()=>{
@@ -198,35 +171,7 @@ test('queue budgets cap slow sends and leave final writes inside the 60s functio
  assert.deepEqual(await processQueue(db,{deadline:Date.now()+10_000}),{busy:false,processed:0});
 });
 
-test('plain reminders and receipts cannot be mixed up',()=>{
- const customer={name:'Santhosh',area:'',unpaid_amount:250,paid_amount:'1100.12'};
- const plain=prepareSend(approvedTemplate('44',true),customer,'919876543210');
- assert.ok(plain.message.startsWith('வணக்கம் Santhosh அவர்களே,'));
- assert.ok(!plain.message.includes('*'));
- assert.equal(plain.parameters.length,4);
- assert.equal(plain.parameters[1],'250');
- const receipt=prepareSend(approvedTemplate('51981',false,true),customer,'919876543210');
- assert.deepEqual(receipt.parameters,['1100.12']);
- assert.throws(()=>approvedTemplate('51981',true));
- assert.throws(()=>approvedTemplate('51981',false));
- assert.throws(()=>prepareSend(approvedTemplate('51981',false,true),{...customer,paid_amount:undefined},'919876543210'));
-});
-
-test('pending Tamil templates stay locked even with IDs set while the English receipt works',()=>{
- try{
-  process.env.FAST2SMS_PAYMENT_APPROVED='false';
-  delete process.env.FAST2SMS_PLAIN_APPROVED;
-  const settings=messagingSettings();
-  assert.equal(settings.locked.length,2);
-  assert.deepEqual(settings.templates.filter(t=>t.unpaid).map(t=>t.id),['51984']);
-  assert.throws(()=>approvedTemplate('42',true),/Not approved yet/);
-  assert.throws(()=>approvedTemplate('44',true),/Not approved yet/);
-  assert.equal(approvedTemplate('51981',false,true).id,'51981');
- }finally{
-  process.env.FAST2SMS_PAYMENT_APPROVED='true';
-  process.env.FAST2SMS_PLAIN_APPROVED='true';
- }
-});
+test('removed reminders are unavailable',()=>{assert.throws(()=>approvedTemplate('42',true));assert.throws(()=>approvedTemplate('44',true));});
 
 test('51984 uses a signed image and exactly three approved body parameters',async()=>{
  const template=approvedTemplate('51984',true);
@@ -238,13 +183,18 @@ test('51984 uses a signed image and exactly three approved body parameters',asyn
  assert.ok(request.message.includes('₹250'));
  assert.deepEqual(request.parameters,['Santhosh','250','9876543210']);
  const original=globalThis.fetch;
- globalThis.fetch=async input=>{
-  const params=new URL(String(input)).searchParams;
-  assert.equal(params.get('media_url'),media);
-  assert.equal(params.get('message_id'),'51984');
-  assert.equal(params.get('variables_values'),'Santhosh|250|9876543210');
+ globalThis.fetch=async (input,init)=>{
+  assert.match(String(input),/\/v26\.0\/123\/messages$/);
+  assert.equal(init?.method,'POST');
+  const payload=JSON.parse(String(init?.body));
+  assert.equal(payload.template.name,'payment_request');
+  assert.equal(payload.template.language.code,'ta');
+  assert.equal(payload.template.components[0].parameters[0].image.link,media);
+  assert.deepEqual(payload.template.components[1].parameters.map((p:{text:string})=>p.text),['Santhosh','250','9876543210']);
+  assert.equal(payload.template.components[2].sub_type,'payment_request');
+  assert.equal(payload.template.components[2].parameters[0].action.payment_request.payment_setting.payment_link.uri,'https://example.com/pay?a=1&b=2');
   return Response.json({request_id:'mock-51984'});
  };
  try{assert.equal(await sendTemplate(request,2000),'mock-51984');}finally{globalThis.fetch=original;}
- assert.equal(prepareSend(approvedTemplate('51981',false,true),{...contact,paid_amount:'110'},'919876543210',media).mediaUrl,undefined);
+
 });

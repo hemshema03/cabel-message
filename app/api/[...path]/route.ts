@@ -8,6 +8,7 @@ import { authorized, database } from '@/lib/db';
 import { customer,bill,month,safeCell } from '@/lib/domain';
 import {approvedTemplate,messagingSettings,prepareSend} from '@/lib/fast2sms';
 import {currentHeader,saveHeader,signedHeader} from '@/lib/payment-header';
+import {readPaymentSettings,savePaymentSettings,paymentSettingsSchema} from '@/lib/payment-settings';
 import type {Template} from '@/lib/message-templates';
 
 function campaignBody(template:Template){
@@ -39,8 +40,15 @@ if(route==='settings/payment-header'&&['GET','POST'].includes(req.method)){
  }else name=await currentHeader(storage);
  return Response.json({url:await signedHeader(storage,name)},{headers:{'Cache-Control':'no-store'}});
 }
+if(route==='settings/payment'&&['GET','POST'].includes(req.method)){
+ const storage=queueDatabase();
+ const input=req.method==='POST'?paymentSettingsSchema.safeParse(body):null;
+ if(input&&!input.success)return Response.json({error:input.error.issues[0]?.message??'Invalid payment settings.'},{status:400});
+ const settings=input?.success?await savePaymentSettings(storage,input.data):await readPaymentSettings(storage);
+ return Response.json(settings,{headers:{'Cache-Control':'no-store'}});
+}
 if(route==='logout'){await db.auth.signOut();return Response.json({ok:true});}
-if(route==='fast2sms/status'&&req.method==='GET')return Response.json(messagingSettings(),{headers:{'Cache-Control':'no-store'}});
+if(route==='fast2sms/status'&&req.method==='GET')return Response.json(messagingSettings(await readPaymentSettings(queueDatabase())),{headers:{'Cache-Control':'no-store'}});
 if(route==='collection-agents'&&req.method==='GET'){
  const rows=await readAllPages(async offset=>{
   const {data,error}=await db.from('customer_master').select('name').eq('kind','agent').order('name').range(offset,offset+99);
@@ -52,7 +60,7 @@ if(route==='collection-agents'&&req.method==='GET'){
 if(route==='agent-recipients'&&req.method==='GET'){
  const agent=z.string().trim().min(1).max(1000).parse(url.searchParams.get('agent'));
  const rows=await readAllPages(async offset=>{
-  const {data,error}=await db.from('customers').select('id,name,cin,phone,area,is_active,opted_out')
+  const {data,error}=await db.from('customers').select('id,name,cin,phone,area,balance,is_active,opted_out')
    .eq('profile->>agent',agent).eq('is_active',true).eq('opted_out',false).order('id').range(offset,offset+99);
   if(error)throw error;
   return data??[];
@@ -63,7 +71,7 @@ if(route==='announcement-recipients'&&req.method==='GET'){
  const agent=url.searchParams.get('agent');
  const selectedAgent=agent ? z.string().trim().min(1).max(1000).parse(agent) : null;
  const rows=await readAllPages(async offset=>{
-  let query=db.from('customers').select('id,customer_code,name,cin,phone,area,is_active,opted_out,profile').order('customer_code').order('id').range(offset,offset+99);
+  let query=db.from('customers').select('id,customer_code,name,cin,phone,area,balance,is_active,opted_out,profile').order('customer_code').order('id').range(offset,offset+99);
   if(selectedAgent)query=query.eq('profile->>agent',selectedAgent);
   const {data,error}=await query;
   if(error)throw error;
@@ -88,17 +96,20 @@ return Response.json([...new Set(rows.map(r=>r.area as string).filter(a=>a&&a.tr
 if(route==='area-recipients'&&req.method==='GET'){
 const input=areaAudience.parse(Object.fromEntries(url.searchParams));
 const rows=await readAllPages(async offset=>{
- if(input.kind==='unpaid'){const r=await db.from('monthly_bills').select('unpaid_amount,payment_status,bill_month,customers!inner(id,name,cin,phone,area,is_active,opted_out)').eq('bill_month',input.month!).eq('customers.area',input.area).eq('customers.is_active',true).eq('customers.opted_out',false).neq('payment_status','PAID').gt('unpaid_amount',0).order('id').range(offset,offset+99);if(r.error)throw r.error;return (r.data??[]).map(({customers,...b})=>({...b,...(Array.isArray(customers)?customers[0]:customers)}));}
- const r=await db.from('customers').select('id,name,cin,phone,area,is_active,opted_out').eq('area',input.area).eq('is_active',true).eq('opted_out',false).order('id').range(offset,offset+99);if(r.error)throw r.error;return r.data??[];
+ if(input.kind==='unpaid'){const r=await db.from('monthly_bills').select('unpaid_amount,payment_status,bill_month,customers!inner(id,name,cin,phone,area,is_active,opted_out)').eq('bill_month',input.month!).eq('customers.area',input.area).eq('customers.is_active',true).eq('customers.opted_out',false).neq('payment_status','PAID').gt('unpaid_amount',0).order('id').range(offset,offset+99);if(r.error)throw r.error;return (r.data??[]).map(({customers,...b})=>({...b,...(Array.isArray(customers)?customers[0]:customers),balance:null}));}
+ const r=await db.from('customers').select('id,name,cin,phone,area,balance,is_active,opted_out').eq('area',input.area).eq('is_active',true).eq('opted_out',false).order('id').range(offset,offset+99);if(r.error)throw r.error;return r.data??[];
 });return Response.json(rows.filter(r=>/^[1-9]\d{10,14}$/.test(r.phone)));
 }
 if(route==='imports/preview'){const form=await req.formData();const file=form.get('file');if(!(file instanceof File)||file.size>5000000)throw new Error('Choose an .xlsx file under 5 MB');const ExcelJS=await import('exceljs');const book=new ExcelJS.Workbook();await book.xlsx.load(await file.arrayBuffer());const sheet=book.worksheets[0];if(!sheet||sheet.rowCount>10001)throw new Error('Maximum 10,000 rows');const headers=(sheet.getRow(1).values as unknown[]).slice(1).map(String);const rows:Record<string,string>[]=[];sheet.eachRow((r,n)=>{if(n>1){const row:Record<string,string>={};headers.forEach((h,i)=>row[h]=r.getCell(i+1).text);rows.push(row);}});if(form.get('kind')==='UNPAID')return Response.json({rows:previewUnpaid(headers,rows)});const existing=await readAllPages(async offset=>{const r=await db.from('customers').select('customer_code').order('id').range(offset,offset+99);if(r.error)throw r.error;return r.data??[];},100000);return Response.json({headers,rows,existingCodes:existing.map(c=>c.customer_code)});}
 if(route==='unpaid/campaigns'&&req.method==='POST'){
  const input=z.object({id:z.string().uuid(),file_name:z.string().min(1).max(255),message_id:z.string(),rows:z.array(unpaidRecipient).min(1).max(10000)}).parse(body);
  if(new Set(input.rows.map(row=>row.customer_code)).size!==input.rows.length)throw new Error('Select each STB / User ID only once.');
- const template=approvedTemplate(input.message_id,true);
- for(const row of input.rows)prepareSend(template,row,row.phone);
- const saved=await db.from('campaigns').upsert({id:input.id,title:'Unpaid Excel - '+input.file_name,type:'PAYMENT_REMINDER',template:campaignBody(template),target_filter:{message_id:template.id,header:template.imageHeader?await currentHeader(queueDatabase()):undefined,source:'UNPAID_UPLOAD',file_name:input.file_name,rows:input.rows}},{onConflict:'id',ignoreDuplicates:true});
+ const template=approvedTemplate(input.message_id,true,false,await readPaymentSettings(queueDatabase()));
+ const storage=template.imageHeader?queueDatabase():undefined;
+ const header=storage?await currentHeader(storage):undefined;
+ const mediaUrl=storage&&header?await signedHeader(storage,header):undefined;
+ for(const row of input.rows)prepareSend(template,row,row.phone,mediaUrl);
+ const saved=await db.from('campaigns').upsert({id:input.id,title:'Unpaid Excel - '+input.file_name,type:'PAYMENT_REMINDER',template:campaignBody(template),target_filter:{message_id:template.id,header,payment_link:template.paymentButton?template.link:undefined,source:'UNPAID_UPLOAD',file_name:input.file_name,rows:input.rows}},{onConflict:'id',ignoreDuplicates:true});
  if(saved.error)throw saved.error;
  return Response.json({id:input.id});
 }
@@ -109,7 +120,7 @@ if(route==='bills/mark-paid'&&req.method==='POST'){const input=bulkPayment.parse
 if(path[0]==='bills'&&path[1]&&req.method==='PATCH')return result(db.from('monthly_bills').update(bill.partial().parse(body)).eq('id',z.string().uuid().parse(path[1])).select());
 if(route==='receipts'&&req.method==='POST'){
  const input=z.object({id:z.string().uuid(),customer_id:z.string().uuid(),message_id:z.string(),paid_amount:receiptAmount,confirmed:z.literal(true)}).parse(body);
- const template=approvedTemplate(input.message_id,false,true);
+ const template=approvedTemplate(input.message_id,false,true,await readPaymentSettings(queueDatabase()));
  const saved=await db.from('campaigns').upsert({
   id:input.id,title:'Payment receipt',type:'PAYMENT_RECEIPT',template:template.body,
   target_filter:{ids:[input.customer_id],message_id:template.id,paid_amount:input.paid_amount},
@@ -118,11 +129,13 @@ if(route==='receipts'&&req.method==='POST'){
  return Response.json({id:input.id});
 }
 if(route==='campaigns'&&req.method==='POST'){const data=z.object({title:z.string().min(1),type:z.enum(['PAYMENT_REMINDER','BREAKDOWN','MAINTENANCE','RESTORED','CUSTOM']),message_id:z.string(),bill_month:month.optional(),target_filter:z.object({source:z.literal('ACCOUNT_BALANCE').optional(),agent:z.string().trim().min(1).max(1000).optional(),area:z.string().optional(),ids:z.array(z.string().uuid()).min(1).max(10000)})}).parse(body);const {message_id,...campaign}=data;
- const template=approvedTemplate(message_id,campaign.type==='PAYMENT_REMINDER');
- return result(db.from('campaigns').insert({...campaign,template:campaignBody(template),target_filter:{...campaign.target_filter,message_id,header:template.imageHeader?await currentHeader(queueDatabase()):undefined}}).select().single());}
+ if(campaign.target_filter.source==='ACCOUNT_BALANCE'&&campaign.type!=='PAYMENT_REMINDER')throw new Error('Account balance campaigns require a payment reminder.');
+ const template=approvedTemplate(message_id,campaign.type==='PAYMENT_REMINDER',false,await readPaymentSettings(queueDatabase()));
+ return result(db.from('campaigns').insert({...campaign,template:campaignBody(template),target_filter:{...campaign.target_filter,message_id,header:template.imageHeader?await currentHeader(queueDatabase()):undefined,payment_link:template.paymentButton?template.link:undefined}}).select().single());}
 if(path[0]==='campaigns'&&path[2]==='send'&&req.method==='POST'){const input=z.object({confirmed:z.literal(true),allow_resend:z.boolean().default(false)}).parse(body);const uploaded=await db.from('campaigns').select('target_filter,type,template').eq('id',path[1]).single();if(uploaded.error)throw uploaded.error;
- const template=approvedTemplate(uploaded.data.target_filter?.message_id,uploaded.data.type==='PAYMENT_REMINDER',uploaded.data.type==='PAYMENT_RECEIPT');
+ const template=approvedTemplate(uploaded.data.target_filter?.message_id,uploaded.data.type==='PAYMENT_REMINDER',uploaded.data.type==='PAYMENT_RECEIPT',await readPaymentSettings(queueDatabase()));
  if(campaignBody(template)!==uploaded.data.template)throw new Error('Template changed. Create a new campaign.');
+ if(template.paymentButton&&uploaded.data.target_filter?.payment_link!==template.link)throw new Error('Payment link changed or was not saved. Create a new campaign.');
  if(uploaded.data.target_filter?.source==='ACCOUNT_BALANCE'){const queued=await queueBalanceReminders(db,path[1]);if(queued.recipient_count)kickQueue(path[1]);return Response.json(queued);}
  if(uploaded.data.target_filter?.source==='UNPAID_UPLOAD'){const queued=await queueUpload(db,path[1]);kickQueue(path[1]);return Response.json(queued);}const queued=await db.rpc('queue_campaign',{campaign:path[1],allow_resend:input.allow_resend});if(queued.error)throw queued.error;const [campaign,deliveries]=await Promise.all([db.from('campaigns').select('target_filter').eq('id',path[1]).single(),db.from('message_deliveries').select('id',{count:'exact',head:true}).eq('campaign_id',path[1])]);if(campaign.error)throw campaign.error;if(deliveries.error)throw deliveries.error;const count=deliveries.count??0;if(count===0){const cancelled=await db.from('campaigns').update({status:'CANCELLED'}).eq('id',path[1]).eq('status','QUEUED');if(cancelled.error)throw cancelled.error;}kickQueue(path[1]);return Response.json(queueResult(campaign.data.target_filter?.ids?.length??0,count));}
 if(path[0]==='campaigns'&&['cancel','delete'].includes(path[2])&&req.method==='POST'){

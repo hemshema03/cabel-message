@@ -208,7 +208,6 @@ export default function CampaignDetails({ id }: { id: string }) {
                   <tr>
                     <th className="sv-th">Customer ID</th>
                     <th className="sv-th">Customer</th>
-                    <th className="sv-th">CIN</th>
                     <th className="sv-th">Phone</th>
                     <th className="sv-th">Area</th>
                     <th className="sv-th">Status</th>
@@ -225,7 +224,6 @@ export default function CampaignDetails({ id }: { id: string }) {
                         <td className="sv-td">
                           <b>{row.customers?.name ?? "Customer"}</b>
                         </td>
-                        <td className="sv-td">{row.customers?.cin || "?"}</td>
                         <td className="sv-td">{row.recipient_phone}</td>
                         <td className="sv-td">{row.customers?.area || "—"}</td>
                         <td className="sv-td">

@@ -2,6 +2,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {randomUUID} from 'node:crypto';
 import {sendTemplate,messagingSettings,approvedTemplate,prepareSend,Fast2SmsError} from './fast2sms';
 import {signedHeader} from './payment-header';
+import {readPaymentSettings,type PaymentSettings} from './payment-settings';
 import {sendDelayMs} from './queue-config';
 import {canClaimBefore,QUEUE_BUDGET_MS,sendTimeoutBefore,MIN_SEND_TIMEOUT_MS} from './queue-timing';
 
@@ -9,7 +10,7 @@ export function queueLog(event:string,fields:Record<string,unknown>={}){
  // Only call with identifiers, counters and codes, never request bodies or raw exceptions.
  console.info(JSON.stringify({scope:'whatsapp_queue',event,...fields}));
 }
-export async function processQueue(db:SupabaseClient,options:{campaignId?:string;deadline?:number;send?:typeof sendTemplate;pause?:(ms:number)=>Promise<void>}={}){
+export async function processQueue(db:SupabaseClient,options:{campaignId?:string;deadline?:number;send?:typeof sendTemplate;pause?:(ms:number)=>Promise<void>;paymentSettings?:PaymentSettings}={}){
  const token=randomUUID(),deadline=options.deadline??Date.now()+QUEUE_BUDGET_MS,send=options.send??sendTemplate;
  const delay=sendDelayMs();
  const headers=new Map<string,string>();
@@ -20,7 +21,8 @@ export async function processQueue(db:SupabaseClient,options:{campaignId?:string
  queueLog('batch_started',{batch:token,campaign:options.campaignId??null});
  try{
   await rpc('recover_queue');
-  const settings=messagingSettings();
+  const payment=options.paymentSettings??await readPaymentSettings(db);
+  const settings=messagingSettings(payment);
   if(!settings.configured||!settings.templates.length)throw new Error('Fast2SMS setup incomplete. Check Settings.');
   preflightDone=true;
   while(processed<5&&canClaimBefore(deadline)){
@@ -32,11 +34,12 @@ export async function processQueue(db:SupabaseClient,options:{campaignId?:string
    try{
     const snapshot=d.template_data;
     if(!snapshot)throw new Error('Recreate this legacy campaign using an approved template.');
-    const template=approvedTemplate(snapshot.id,snapshot.unpaid,snapshot.receipt===true);
+    const template=approvedTemplate(snapshot.id,snapshot.unpaid,snapshot.receipt===true,payment);
     if(template.imageHeader&&!headers.has(d.campaign_id)){
-     const {data,error}=await db.from('campaigns').select('header:target_filter->>header').eq('id',d.campaign_id).single();
-     if(error||!data?.header)throw new Error('Campaign image missing. Check the payment request header in Settings.');
-     headers.set(d.campaign_id,await signedHeader(db,data.header));
+     const {data,error}=await db.from('campaigns').select('target_filter').eq('id',d.campaign_id).single();
+     if(error||!data?.target_filter?.header)throw new Error('Campaign image missing. Check the payment request header in Settings.');
+     if(template.paymentButton&&data.target_filter.payment_link!==template.link)throw new Error('Payment link changed or was not saved. Create a new campaign.');
+     headers.set(d.campaign_id,await signedHeader(db,data.target_filter.header));
     }
     const request=prepareSend(template,snapshot,d.recipient_phone,headers.get(d.campaign_id));
     if(request.message!==d.rendered_message)throw new Error('Template or payment details changed. Review and recreate this campaign.');

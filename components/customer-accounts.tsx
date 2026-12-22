@@ -9,7 +9,6 @@ import {
   type ReactNode,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import PaymentReceipt from "./payment-receipt";
 import ImportRecipients from "./import-recipients";
 import TamilNameInput, { TamilSearchMic } from "./tamil-name-input";
 import {
@@ -146,7 +145,7 @@ function Popup({
   );
 }
 const optionalColumns = tableColumns.filter(
-  ([key]) => key !== "select" && key !== "actions",
+  ([key]) => key !== "select" && key !== "actions" && key !== "cin",
 );
 const configurableColumns = [...optionalColumns, ["actions", "Actions"]] as const;
 const columnKeys: ColumnKey[] = configurableColumns.map(([key]) => key);
@@ -1102,7 +1101,6 @@ export default function CustomerAccounts({
               <a href={`sms:+${row.phone}`} aria-label={`Text ${row.name}`} title="Text message" className="grid size-11 place-items-center rounded-full bg-[#32a9d5] text-white"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v12H9l-5 3V5Z"/><path d="M8 9h8M8 13h6"/></svg></a>
               <a href={`tel:+${row.phone}`} aria-label={`Call ${row.name}`} title="Call" className="grid size-11 place-items-center rounded-full bg-[#404fae] text-white"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 3 3.5 5.5C3 6.4 4.4 10 7.7 13.3s6.9 4.7 7.8 4.2L18 16l-3.3-3.1-2.1 1.2a12 12 0 0 1-4.7-4.7l1.2-2.1L6 4Z"/></svg></a>
             </>}</div>
-            {eligible(row)&&<PaymentReceipt key={row.id} customer={row}/>}
             <details open className="mt-2 overflow-hidden rounded-md border border-gray-200 bg-white shadow-sm">
               <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-3 text-sm font-medium"><span className="grid size-9 place-items-center rounded-full bg-[#566cff] text-white"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="m8 2 4 4 4-4M10 10l5 3-5 3z"/></svg></span><span className="flex-1 text-center">Subscription Details</span><span className="text-[#566cff]" aria-hidden="true">&#8963;</span></summary>
               <div className="mx-1 rounded bg-[#4053b5] px-3 py-3 text-center text-sm font-semibold text-white">VC Number : <span className="break-all">{form.vc || "Not available"}</span>{form.vc && <button type="button" className="ml-2" aria-label="Copy VC number" onClick={() => { void navigator.clipboard.writeText(form.vc).then(() => toast.success("VC number copied."), () => toast.error("Could not copy VC number.")); }}><svg aria-hidden="true" className="inline" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="8" y="8" width="11" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg></button>}</div>
@@ -1549,9 +1547,6 @@ export default function CustomerAccounts({
                               : f[key] || "—"}
                         </td>
                       ))}
-                    {shown.includes("cin") && (
-                      <td className="sv-td">{f.cin || "—"}</td>
-                    )}
                     {shown.includes("channels") && (
                       <td className="sv-td">{f.channels.join(", ") || "—"}</td>
                     )}

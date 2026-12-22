@@ -4,31 +4,18 @@ import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
 import ImportRecipients from '../components/import-recipients';
-import {paymentReceipt} from '../lib/message-templates';
+import {paymentRequest} from '../lib/message-templates';
 
-function screen(count:number,unpaid=false){
+test('customer messaging offers the approved reminder and multiple eligible customers',()=>{
  const client=new QueryClient();
- client.setQueryData(['fast2sms-settings'],{
-  configured:true,missing:[],locked:['Tamil reminder'],
-  templates:[{id:'51981',receipt:true,unpaid:false,body:paymentReceipt,label:'English payment receipt'}],
- });
- const rows=Array.from({length:count},(_,i)=>({id:String(i),name:'Customer '+i,phone:'919876543210',area:'',is_active:true,opted_out:false,unpaid_amount:250}));
- return renderToStaticMarkup(createElement(QueryClientProvider,{client},createElement(ImportRecipients,{rows,unpaid,ready:true})));
-}
-
-test('receipt-only configuration opens the receipt form for one customer',()=>{
- const html=screen(1);
- assert.match(html,/English payment receipt · 51981/);
- assert.match(html,/Amount received/);
- assert.match(html,/Confirm &amp; queue receipt/);
- assert.doesNotMatch(html,/service template|Review 1 recipients/);
-});
-
-test('receipts require one explicit customer in a group and stay out of unpaid reminders',()=>{
- const group=screen(2);
- assert.match(group,/type="radio"/);
- assert.doesNotMatch(group,/Select all eligible|Confirm &amp; queue receipt|Review 2 recipients/);
- const unpaid=screen(1,true);
- assert.match(unpaid,/Not approved yet/);
- assert.doesNotMatch(unpaid,/51981|Amount received/);
+ client.setQueryData(['fast2sms-settings'],{configured:true,missing:[],templates:[{id:'51984',unpaid:true,body:paymentRequest,label:'Tamil payment request',gpay:'9876543210',link:''}]});
+ const rows=[250,100,0].map((balance,i)=>({id:String(i),name:'Customer '+i,phone:'919876543210',area:'Example area',cin:'hidden-cin',is_active:true,opted_out:false,balance}));
+ const html=renderToStaticMarkup(createElement(QueryClientProvider,{client},createElement(ImportRecipients,{rows,unpaid:false,ready:true,directory:true})));
+ assert.match(html,/Tamil payment request/);
+ assert.match(html,/Review 2 recipients/);
+ assert.match(html,/250/);
+ assert.match(html,/<td class="sv-td">₹250<\/td>/);
+ assert.doesNotMatch(html,/<th[^>]*>CIN<\/th>|hidden-cin/);
+ assert.doesNotMatch(html,/Not approved yet|Waiting for Fast2SMS review/);
+ assert.doesNotMatch(html,/English payment receipt/);
 });

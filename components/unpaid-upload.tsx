@@ -164,7 +164,6 @@ export default function UnpaidUpload({ ready, uploadTarget }: { ready: boolean; 
                     <tr>
                       <th className="sv-th">Send</th>
                       <th className="sv-th">Customer</th>
-                      <th className="sv-th">CIN</th>
                       <th className="sv-th">Phone</th>
                       <th className="sv-th">Balance from Excel</th>
                       <th className="sv-th">Review</th>
@@ -194,7 +193,6 @@ export default function UnpaidUpload({ ready, uploadTarget }: { ready: boolean; 
                           <b>{String(row.data.name)}</b>
                           <small> {String(row.data.customer_code)}</small>
                         </td>
-                        <td className="sv-td">{String(row.data.cin || "?")}</td>
                         <td className="sv-td">{String(row.data.phone)}</td>
                         <td className="sv-td">₹{String(row.data.unpaid_amount)}</td>
                         <td className="sv-td">{row.error || "Ready"}</td>

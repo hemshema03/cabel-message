@@ -8,7 +8,8 @@ import CustomerAccounts, { customerAccountsRequest } from "./customer-accounts";
 import CampaignDetails from "./campaign-details";
 import CampaignActions from "./campaign-actions";
 import PaymentHeader from "./payment-header";
-import {useMessagingSettings,LockedTemplates} from "./template-picker";
+import PaymentSettingsForm from "./payment-settings";
+import {useMessagingSettings} from "./template-picker";
 import UnpaidAccounts from "./unpaid-accounts";
 import AgentMessaging from "./agent-messaging";
 import Dashboard from "./dashboard";
@@ -367,52 +368,53 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
             </section>
           )}
           {panel === "settings" && (
-            <div className="grid gap-4">
-              <section className="sv-panel"><PaymentHeader editable/></section>
-              <div className="grid gap-4 lg:grid-cols-2">
-                <section className="sv-panel flex flex-wrap items-start gap-4 [&_button]:ml-auto">
-                  <span className="grid size-8 place-items-center bg-sv-sidebar text-white">
+            <div className="mx-auto grid w-full max-w-6xl gap-5 pb-8">
+              <div className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-[#ecdee4] bg-gradient-to-br from-[#fff9fb] via-white to-[#faf5f8] px-5 py-6 sm:px-7"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-sv-primary">Your workspace</p><h2 className="mt-2 text-2xl font-bold tracking-tight text-[#292f3a]">Settings</h2><p className="mt-1 max-w-xl text-sm leading-6 text-sv-muted">Manage your payment details, WhatsApp messages and account in one place.</p></div><span className={'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold '+(ready?'border-[#cce7d8] bg-[#effaf3] text-[#28724a]':'border-[#f0dcae] bg-[#fff9eb] text-[#946b20]')}><span aria-hidden="true" className={'size-2 rounded-full '+(ready?'bg-[#39a76a]':'bg-[#d59b27]')}/>{connection.isLoading?'Checking connection':ready?'WhatsApp configured':'Setup needs attention'}</span></div>
+              <PaymentSettingsForm/>
+              <PaymentHeader editable/>
+              <div className="grid gap-5 lg:grid-cols-2">
+                <section className="rounded-2xl border border-[#eadfe3] bg-white p-5 shadow-[0_8px_30px_rgba(64,33,47,0.04)] sm:p-6">
+                  <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#eaf6f0] text-lg text-[#36875a]">
                     ↗
                   </span>
-                  <div>
-                    <h2 className="text-lg font-semibold">
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-base font-bold text-[#292f3a]">
                       Fast2SMS WhatsApp
                     </h2>
-                    <></>
+                    <p className="mt-1 text-sm leading-6 text-sv-muted">Connection and approved message templates.</p>
                     <span
-                      className={
+                      className={'mt-3 inline-block rounded-full px-3 py-1 text-xs '+(
                         ready
-                          ? "font-semibold text-green-800"
-                          : "font-semibold text-amber-800"
-                      }
+                          ? "bg-[#effaf3] font-semibold text-[#28724a]"
+                          : "bg-[#fff9eb] font-semibold text-[#946b20]"
+                      )}
                     >
                       {ready ? "Configured" : "Needs attention"}
                     </span>
                     {connection.error&&<p role="alert">{connection.error.message}</p>}
                     {!!connection.data?.missing.length&&<p>Missing or invalid settings — {connection.data.missing.join(', ')}</p>}
-                    <LockedTemplates labels={connection.data?.locked}/>
-                    {connection.data?.templates.map(t=><details key={t.id}><summary>{t.label} · {t.id}</summary><p className="whitespace-pre-wrap">{t.body}</p></details>)}
-                  </div>
+                    {connection.data?.templates.map(t=><details className="mt-3 rounded-lg border border-[#eee6e9] bg-[#fcfafb] px-3 py-2 text-sm" key={t.id}><summary className="cursor-pointer font-semibold text-[#55505a]">{t.label} · {t.id}</summary><p className="mt-3 whitespace-pre-wrap leading-6 text-sv-muted">{t.body}</p></details>)}
+                  </div></div>
                   <button
-                    className="sv-button border-sv-border bg-white text-sv-text"
+                    className="sv-button mt-5 min-h-10 rounded-lg border-[#e5dbe0] bg-white px-4 text-sv-text"
                     disabled={connection.isFetching}
                     onClick={() => connection.refetch()}
                   >
                     {connection.isFetching ? "Checking…" : "Check again"}
                   </button>
                 </section>
-                <section className="sv-panel flex flex-wrap items-start gap-4 [&_button]:ml-auto">
-                  <span className="grid size-8 place-items-center bg-sv-sidebar text-white">
+                <section className="rounded-2xl border border-[#eadfe3] bg-white p-5 shadow-[0_8px_30px_rgba(64,33,47,0.04)] sm:p-6">
+                  <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#f5f0e9] text-xs font-bold text-[#947455]">
                     OP
                   </span>
                   <div>
-                    <h2 className="text-lg font-semibold">Your account</h2>
-                    <p className="text-sv-muted">
+                    <h2 className="text-base font-bold text-[#292f3a]">Your account</h2>
+                    <p className="mt-1 text-sm leading-6 text-sv-muted">
                       Manage access to your workspace.
                     </p>
-                  </div>
+                  </div></div>
                   <button
-                    className="sv-button border-sv-border bg-white text-sv-text"
+                    className="sv-button mt-5 min-h-10 rounded-lg border-[#e5dbe0] bg-white px-4 text-sv-text"
                     disabled={busy}
                     onClick={() =>
                       action(async () => {
