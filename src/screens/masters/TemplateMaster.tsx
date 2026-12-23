@@ -7,7 +7,7 @@ import {useFetchTemplateMaster,useSaveTemplateMaster} from '@/src/queries/settin
 import type {MasterTemplate} from '@/lib/template-master';
 
 const empty:MasterTemplate={id:'',label:'',body:'',unpaid:false,active:true};
-const fields=[{value:'name',label:'Customer name'},{value:'customer_code',label:'Customer ID / STB number'},{value:'cin',label:'Customer CIN'},{value:'phone',label:'Customer mobile number'},{value:'area',label:'Customer area'},{value:'amount',label:'Outstanding amount'},{value:'gpay',label:'GPay number (Settings)'},{value:'link',label:'Payment link (Settings)'}] as const;
+const fields=[{value:'name',label:'Customer name'},{value:'customer_code',label:'Customer ID / STB number'},{value:'phone',label:'Customer mobile number'},{value:'area',label:'Customer area'},{value:'amount',label:'Outstanding amount'},{value:'gpay',label:'GPay number (Settings)'},{value:'link',label:'Payment link (Settings)'}] as const;
 export default function TemplateMaster(){
  const query=useFetchTemplateMaster();
  const [draft,setDraft]=useState<MasterTemplate>(empty);
@@ -43,7 +43,7 @@ export default function TemplateMaster(){
    <label className="flex items-center gap-2 text-sm"><Input type="checkbox" checked={draft.unpaid} onChange={e=>setDraft({...draft,unpaid:e.target.checked})}/> Payment reminder (uses unpaid balances)</label>
    <label className="flex items-center gap-2 text-sm"><Input type="checkbox" checked={draft.active} onChange={e=>setDraft({...draft,active:e.target.checked})}/> Available for new messages</label>
    {save.error&&<p role="alert" className="text-red-700">{save.error.message}</p>}
-   <div className="flex gap-2"><Button className="sv-button bg-sv-primary text-white" disabled={save.isPending}>{save.isPending?'Saving…':'Save template'}</Button>{editing&&<Button type="button" className="sv-button border-sv-border bg-white" onClick={()=>{setDraft(empty);setEditing(false);save.reset();}}>Cancel</Button>}</div>
+   <div className="flex gap-2"><Button className="sv-button bg-sv-primary text-white" disabled={save.isPending} loading={save.isPending}>{save.isPending?'Saving…':'Save template'}</Button>{editing&&<Button type="button" className="sv-button border-sv-border bg-white" onClick={()=>{setDraft(empty);setEditing(false);save.reset();}}>Cancel</Button>}</div>
   </form>
   {query.isLoading&&<p>Loading templates…</p>}
   {query.error&&<p role="alert">{query.error.message} <Button type="button" onClick={()=>query.refetch()}>Retry</Button></p>}

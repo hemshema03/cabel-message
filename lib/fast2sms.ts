@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {fillTemplate,type Contact,type Template} from './message-templates';
 import type {PaymentSettings} from './payment-settings';
-import type {MasterTemplate} from './template-master';
+import {templateMasterSchema,type MasterTemplate} from './template-master';
 
 const numeric=/^[1-9]\d*$/;
 const extra=z.object({id:z.string().regex(numeric),label:z.string().trim().min(1),body:z.string().trim().min(1).max(4000),unpaid:z.boolean()});
@@ -14,7 +14,7 @@ export function messagingSettings(payment?:PaymentSettings,master:MasterTemplate
  const configured=missing.length===0;
  const gpay=payment?.gpay??'',link=payment?.link??'';
  const add=(item:z.infer<typeof extra> & {receipt?:boolean;imageHeader?:boolean;paymentButton?:boolean})=>{
-  const rest=item.body.replace(/{{(name|amount|area|customer_code|cin|phone|gpay|link|paid_amount)}}/g,'');
+  const rest=item.body.replace(/{{(name|amount|area|customer_code|phone|gpay|link|paid_amount)}}/g,'');
   if((!item.receipt&&item.body.includes("{{paid_amount}}"))||/{{|}}/.test(rest)||(!item.unpaid&&item.body.includes('{{amount}}'))||templates.some(t=>t.id===item.id))throw new Error('Invalid template');
   const usesGpay=item.body.includes('{{gpay}}'),usesLink=item.body.includes('{{link}}')||!!item.paymentButton;
   const invalidGpay=usesGpay&&!/^(?:\+?91)?[6-9]\d{9}$/.test(gpay);
@@ -30,7 +30,10 @@ export function messagingSettings(payment?:PaymentSettings,master:MasterTemplate
   }
   catch{missing.push('FAST2SMS_EXTRA_TEMPLATES');}
  }
- for(const item of master)if(item.active)add({...item,...(item.id==='51984'?{imageHeader:true,paymentButton:true}:{})});
+ for(const item of master)if(item.active){
+  if(!templateMasterSchema.safeParse(item).success){missing.push('Update unsupported template fields in Masters');continue;}
+  add({...item,...(item.id==='51984'?{imageHeader:true,paymentButton:true}:{})});
+ }
  return {configured,templates,missing:[...new Set(missing)]};
 }
 export function approvedTemplate(id:string,unpaid:boolean,receipt=false,payment?:PaymentSettings,master:MasterTemplate[]=[]){

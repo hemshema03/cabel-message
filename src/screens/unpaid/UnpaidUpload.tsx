@@ -1,5 +1,5 @@
 "use client";
-import Button from '@/src/components/common/Button';
+import Button, {ButtonSpinner} from '@/src/components/common/Button';
 import Input from '@/src/components/common/Input';
 import SearchBox from '@/src/components/common/SearchBox';
 import toast from "react-hot-toast";
@@ -20,6 +20,7 @@ export default function UnpaidUpload({ ready, uploadTarget }: { ready: boolean; 
   const [fileName, setFileName] = useState("");
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
   const [campaign, setCampaign] = useState("");
@@ -30,7 +31,7 @@ export default function UnpaidUpload({ ready, uploadTarget }: { ready: boolean; 
     (row) => !row.error && selected.includes(row.rowNumber),
   );
   const visible = rows.filter((row) =>
-    `${row.data.name} ${row.data.phone} ${row.data.customer_code} ${row.data.cin ?? ""} ${row.data.area}`
+    `${row.data.name} ${row.data.phone} ${row.data.customer_code} ${row.data.area}`
       .toLowerCase()
       .includes(search.toLowerCase()),
   );
@@ -38,8 +39,8 @@ export default function UnpaidUpload({ ready, uploadTarget }: { ready: boolean; 
     <section className={rows.length || error || done ? "sv-panel" : ""}>
       {uploadTarget && createPortal(<div>
 
-        <label className="sv-button bg-sv-blue text-white relative overflow-hidden focus-within:outline-2 [&_input]:absolute [&_input]:inset-0 [&_input]:size-full [&_input]:cursor-pointer [&_input]:opacity-0">
-          {busy ? "Please wait…" : "Upload Excel"}
+        <label aria-busy={uploading||undefined} className="sv-button bg-sv-blue text-white relative overflow-hidden focus-within:outline-2 [&_input]:absolute [&_input]:inset-0 [&_input]:size-full [&_input]:cursor-pointer [&_input]:opacity-0">
+          {uploading&&<ButtonSpinner/>}{uploading ? "Please wait…" : "Upload Excel"}
           <Input className="max-w-full"
             aria-label="Upload unpaid Excel"
             type="file"
@@ -51,6 +52,7 @@ export default function UnpaidUpload({ ready, uploadTarget }: { ready: boolean; 
               if (!file || lock.current) return;
               lock.current = true;
               setBusy(true);
+              setUploading(true);
               setError("");
               setRows([]);
               setSelected([]);
@@ -73,6 +75,7 @@ export default function UnpaidUpload({ ready, uploadTarget }: { ready: boolean; 
                   e instanceof Error ? e.message : "Unable to read Excel.",
                 );
               } finally {
+                setUploading(false);
                 setBusy(false);
                 lock.current = false;
               }
@@ -120,7 +123,7 @@ export default function UnpaidUpload({ ready, uploadTarget }: { ready: boolean; 
               <div className="flex flex-wrap items-center gap-2 [&>input]:max-w-xs [&>select]:max-w-xs">
                 <SearchBox className="sv-field"
                   aria-label="Find uploaded customer"
-                  placeholder="Search name, CIN, phone, STB / User ID or area"
+                  placeholder="Search name, phone, STB / User ID or area"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />

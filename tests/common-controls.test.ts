@@ -12,6 +12,14 @@ test('button preserves native form and accessibility attributes',()=>{
  assert.match(html,/type="submit"/);assert.match(html,/disabled=""/);assert.match(html,/aria-label="Save"/);assert.match(html,/sv-button/);
 });
 
+test('loading buttons display an indicator and prevent repeat submissions',()=>{
+ const html=renderToStaticMarkup(createElement(Button,{type:'submit',loading:true},'Saving…'));
+ assert.match(html,/disabled=""/);assert.match(html,/aria-busy="true"/);
+ assert.match(html,/<svg[^>]*aria-hidden="true"/);assert.match(html,/Saving…/);
+ const idle=renderToStaticMarkup(createElement(Button,{type:'button'},'Save'));
+ assert.doesNotMatch(idle,/aria-busy|<svg/);
+});
+
 test('inputs retain their type and search fields retain their accessible label',()=>{
  const checkbox=renderToStaticMarkup(createElement(Input,{type:'checkbox',checked:true,readOnly:true,'aria-label':'Select customer'}));
  assert.match(checkbox,/type="checkbox"/);assert.match(checkbox,/checked=""/);

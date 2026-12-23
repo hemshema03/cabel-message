@@ -16,11 +16,11 @@ export type Template = {
  gpay:string;
  link:string;
 };
-export type Contact = {name:string;area:string;customer_code?:string|null;cin?:string|null;phone?:string|null;unpaid_amount?:number|null;paid_amount?:string};
+export type Contact = {name:string;area:string;customer_code?:string|null;phone?:string|null;unpaid_amount?:number|null;paid_amount?:string};
 export function fillTemplate(template:Template,row:Contact){
  const values:Record<string,string>={
   name:row.name,area:row.area,amount:String(row.unpaid_amount??''),
-  customer_code:row.customer_code??'',cin:row.cin??'',phone:row.phone??'',
+  customer_code:row.customer_code??'',phone:row.phone??'',
   paid_amount:row.paid_amount??"",gpay:template.gpay,link:template.link,
  };
  const parameters:string[]=[];

@@ -8,11 +8,11 @@ const headers=['Customer Name','STB No / User ID','Mobile Number','Balance Amoun
 const raw=(code:string,amount='450')=>({'Customer Name':'Example','STB No / User ID':code,'Mobile Number':'9876543210','Balance Amount':amount});
 const person=(code:string)=>unpaidRecipient.parse({customer_code:code,name:'New name',phone:'9876543210',unpaid_amount:450});
 
-test('unpaid preview preserves CIN independently of STB and accepts older files',()=>{
+test('unpaid preview ignores legacy CIN fields and requires STB',()=>{
  const rows=previewUnpaid([...headers,'CIN'],[{...raw('A'),CIN:' 000456 '}]);
- assert.equal(rows[0].error,'');assert.equal(rows[0].data.cin,'000456');
+ assert.equal(rows[0].error,'');assert.equal('cin' in rows[0].data,false);
  assert.equal(rows[0].data.customer_code,'A');
- assert.equal(previewUnpaid(headers,[raw('A')])[0].data.cin,'');
+ assert.equal('cin' in previewUnpaid(headers,[raw('A')])[0].data,false);
  assert.throws(()=>previewUnpaid(['Customer Name','CIN','Mobile Number','Balance Amount'],[{...raw('A'),CIN:'000456'}]));
 });
 test('unpaid template needs no month or stored payment status',()=>{
@@ -30,11 +30,9 @@ test('delivery snapshots use uploaded contact and amount without a monthly bill 
 type RecordRow=Record<string,unknown>;
 function fakeDatabase(){
  const tables:Record<string,RecordRow[]>={campaigns:[],customers:[],message_deliveries:[]};let failDelivery=false;
- const db={async rpc(name:string,{rows}:{rows:{customer_code:string;cin:string}[]}={rows:[]}){
+ const db={async rpc(name:string){
   if(name==='accrue_customer_bills')return {data:null,error:null};
-  assert.equal(name,'update_customer_cins');let changed=0;
-  for(const row of rows){const found=tables.customers.find(c=>c.customer_code===row.customer_code);if(found&&row.cin&&found.cin!==row.cin){found.cin=row.cin;changed++;}}
-  return {data:changed,error:null};
+  throw new Error('Unexpected database operation: '+name);
  },from(table:string){
   assert.ok(tables[table],`Unexpected table: ${table}`);
   let operation='select',payload:RecordRow[]=[];let single=false,count=false;let conflict='id';const filters:[string,unknown][]=[];let inFilter:[string,unknown[]]|undefined;
@@ -84,7 +82,7 @@ test('only selected upload rows queue; retry is idempotent and a fresh upload se
  assert.equal((await queueUpload(db,'first')).recipient_count,1);
  assert.equal((await queueUpload(db,'first')).recipient_count,1);assert.equal(tables.message_deliveries.length,1);
  assert.equal(tables.message_deliveries[0].customer_id,'a');assert.equal(tables.message_deliveries[0].recipient_phone,'919876543210');
- assert.deepEqual(tables.message_deliveries[0].template_data,{id:'42',unpaid:true,name:'New name',area:'',customer_code:'A',cin:'',phone:'919876543210',unpaid_amount:450});
+ assert.deepEqual(tables.message_deliveries[0].template_data,{id:'42',unpaid:true,name:'New name',area:'',customer_code:'A',phone:'919876543210',unpaid_amount:450});
  assert.equal(tables.customers[0].name,'Old name');
  tables.campaigns.push({...campaign,id:'second',status:'DRAFT'});
  await queueUpload(db,'second');assert.equal(tables.message_deliveries.length,2);
@@ -95,12 +93,12 @@ test('opted-out customers are skipped and an empty campaign completes',async()=>
  assert.deepEqual(await queueUpload(db,'first'),{recipient_count:0,skipped_count:1});assert.equal(tables.campaigns[0].status,'COMPLETED');
 });
 
-test('uploaded CIN sync preserves existing contact details and opt-out',async()=>{
+test('uploads ignore legacy CIN fields and preserve existing contact details and opt-out',async()=>{
  const {db,tables}=fakeDatabase();
- tables.customers.push({id:'a',customer_code:'A',cin:'OLD',name:'Original',phone:'919999999999',is_active:true,opted_out:true});
+ tables.customers.push({id:'a',customer_code:'A',name:'Original',phone:'919999999999',is_active:true,opted_out:true});
  tables.campaigns.push({id:'cin',status:'DRAFT',template:'Hi',target_filter:{source:'UNPAID_UPLOAD',rows:[{...person('A'),cin:'000123'},{...person('B'),cin:'000456'}]}});
  await queueUpload(db,'cin');
- assert.equal(tables.customers[0].cin,'000123');assert.equal(tables.customers[0].name,'Original');
+ assert.equal('cin' in tables.customers[0],false);assert.equal(tables.customers[0].name,'Original');
  assert.equal(tables.customers[0].phone,'919999999999');assert.equal(tables.customers[0].opted_out,true);
- assert.equal(tables.customers[1].cin,'000456');assert.equal(tables.message_deliveries.length,1);
+ assert.equal('cin' in tables.customers[1],false);assert.equal(tables.message_deliveries.length,1);
 });

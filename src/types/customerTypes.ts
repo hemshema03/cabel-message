@@ -9,7 +9,6 @@ export type Recipient = {
   id: string;
   profile?: { agent?: string };
   customer_code?: string;
-  cin?: string;
   name: string;
   phone: string;
   area: string;

@@ -27,14 +27,13 @@ export default function CampaignDetails({ id }: { id: string }) {
       sheet.columns = [
         { header: "Customer ID", key: "customerId", width: 20 },
         { header: "Customer", key: "name", width: 28 },
-        { header: "CIN", key: "cin", width: 20 },
         { header: "Phone", key: "phone", width: 20 },
         { header: "Area", key: "area", width: 25 },
         { header: "Status", key: "status", width: 18 },
         { header: "Details", key: "error", width: 50 },
         { header: "Message", key: "message", width: 60 },
       ];
-      for (const row of notSent) sheet.addRow({ customerId: row.customers?.customer_code ?? "", name: row.customers?.name ?? "", cin: row.customers?.cin ?? "", phone: row.recipient_phone, area: row.customers?.area ?? "", status: row.status, error: row.last_error ?? "", message: row.rendered_message });
+      for (const row of notSent) sheet.addRow({ customerId: row.customers?.customer_code ?? "", name: row.customers?.name ?? "", phone: row.recipient_phone, area: row.customers?.area ?? "", status: row.status, error: row.last_error ?? "", message: row.rendered_message });
       sheet.getRow(1).font = { bold: true };
       const bytes = await workbook.xlsx.writeBuffer();
       const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
@@ -95,7 +94,7 @@ export default function CampaignDetails({ id }: { id: string }) {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-sv-grid-border bg-sv-page p-4">
               <div><p className="text-sm font-semibold text-sv-text">{rows.length} recipients</p><p className="mt-1 text-xs text-sv-muted">Updates every 10 seconds · Ordered by customer ID</p></div>
-              <Button type="button" className="sv-button min-h-10 bg-sv-primary px-4 text-white" disabled={exporting || !notSent.length} onClick={() => void exportNotSent()}>{exporting ? "Preparing Excel…" : `Export not sent (${notSent.length})`}</Button>
+              <Button type="button" className="sv-button min-h-10 bg-sv-primary px-4 text-white" disabled={exporting || !notSent.length} loading={exporting} onClick={() => void exportNotSent()}>{exporting ? "Preparing Excel…" : `Export not sent (${notSent.length})`}</Button>
             </div>
             <p className="text-sm leading-relaxed text-sv-muted">
               Sent means
@@ -127,7 +126,7 @@ export default function CampaignDetails({ id }: { id: string }) {
               <label className="sv-label">Search
               <SearchBox className="sv-field"
                 aria-label="Search recipients"
-                placeholder="Search name, CIN, phone, STB / User ID or message"
+                placeholder="Search name, phone, STB / User ID or message"
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);

@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {authorized} from '@/lib/db';
 import {readAllPages} from '@/lib/area-messaging';
-import {blankForm,columns,entry} from '@/lib/customer-profiles';
+import {blankForm,columns,entry,newCustomerFormSchema} from '@/lib/customer-profiles';
 
 function failure(e:unknown){
   const message=e instanceof Error?e.message:(e as {message?:string})?.message||'Request failed';
@@ -14,7 +14,7 @@ export async function GET(){
       const accrued=await db.rpc('accrue_customer_bills');
       if(accrued.error)throw accrued.error;
       return readAllPages(async offset=>{
-      const r=await db.from('customers').select('id,customer_code,name,area,cin,phone,profile,monthly_rent,channel_fee,balance,discount,is_active,opted_out,created_at').order('customer_code').range(offset,offset+99);
+      const r=await db.from('customers').select('id,customer_code,name,area,phone,profile,monthly_rent,channel_fee,balance,discount,is_active,opted_out,created_at').order('customer_code').range(offset,offset+99);
       if(r.error)throw r.error;
       return r.data??[];
       },100000);
@@ -58,7 +58,6 @@ export async function POST(req:Request){
         if(index===1)return;
         const form=blankForm();
         for(const [key,label] of columns)if(headers.has(label))form[key]=row.getCell(headers.get(label)!).text.trim();
-        if(headers.has('CIN'))form.cin=row.getCell(headers.get('CIN')!).text.trim();
         try{rows.push(entry(form));}catch{throw Error('Check required fields and amounts on Excel row '+index);}
       });
       const result=await db.rpc('save_customer_profiles',{entries:rows});
@@ -135,7 +134,8 @@ export async function POST(req:Request){
       if(r.error)throw r.error;
       return Response.json({message:item.name+' added to Masters.'});
     }else if(body.action==='save'){
-      const customer=entry(body.form);
+      const editing=body.id?z.string().uuid().parse(body.id):null;
+      const customer=entry(editing?body.form:newCustomerFormSchema.parse(body.form));
       if(customer.profile.street_id){
         const street=await db.from('street_master').select('name,area,city')
           .eq('id',customer.profile.street_id).single();
@@ -144,7 +144,6 @@ export async function POST(req:Request){
         customer.area=street.data.area;
         customer.profile.city=street.data.city;
       }
-      const editing=body.id?z.string().uuid().parse(body.id):null;
       const expectedBalance=editing?z.number().finite().min(-9999999999).max(9999999999).multipleOf(.01).parse(body.expectedBalance):null;
       const regenerate=body.regenerate ? z.object({carry:z.number().finite().min(0).max(9999999999).multipleOf(.01),expected:z.number().finite().multipleOf(.01)}).parse(body.regenerate) : null;
       if(regenerate && !editing)throw Error('Save the customer before regenerating the outstanding amount.');

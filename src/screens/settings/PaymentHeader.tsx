@@ -25,7 +25,7 @@ export default function PaymentHeader({editable=false}:{editable?:boolean}){
     setFile(event.target.files?.[0]);
     upload.reset();
    }}/>
-   <Button type="button" className="sv-button min-h-10 rounded-lg border-[#decbd3] bg-white px-4 text-sv-primary" disabled={!file||upload.isPending||file.size>3145728} onClick={()=>file&&upload.mutate(file)}>
+   <Button type="button" className="sv-button min-h-10 rounded-lg border-[#decbd3] bg-white px-4 text-sv-primary" disabled={!file||upload.isPending||file.size>3145728} loading={upload.isPending} onClick={()=>file&&upload.mutate(file)}>
     {upload.isPending?'Saving…':'Save default image'}
    </Button>
    {file&&file.size>3145728&&<p role="alert">Image exceeds 3 MB.</p>}

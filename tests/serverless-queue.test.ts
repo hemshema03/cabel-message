@@ -163,6 +163,23 @@ test('real PostgreSQL migration: claims, interrupted recovery, stop, acknowledge
   const [details]=await q("select template_data,rendered_message from message_deliveries where campaign_id='00000000-0000-0000-0000-000000000010'");
   assert.equal(details.rendered_message,'mock 000123 19999999999');
   assert.equal((details.template_data as Record<string,unknown>).cin,'000123');
+  await db.exec(readFileSync('supabase/migrations/0014_message_template_master.sql','utf8'));
+  await db.exec(readFileSync('supabase/migrations/0015_move_payment_template_to_master.sql','utf8'));
+  await db.exec(`insert into message_template_master(id,label,body,unpaid,active) values('12345','Old','{{cin}}',false,true);
+   update customers set profile='{"cin":"000123","status":"Active"}';
+   update campaigns set target_filter=target_filter||'{"rows":[{"customer_code":"mock","cin":"000123"}]}'::jsonb where id='00000000-0000-0000-0000-000000000010';`);
+  await db.exec(readFileSync('supabase/migrations/0017_remove_customer_cin.sql','utf8'));
+  assert.equal((await q("select column_name from information_schema.columns where table_schema='public' and table_name='customers' and column_name='cin'")).length,0);
+  assert.equal((await q('select profile ? \'cin\' as present from customers'))[0].present,false);
+  assert.equal((await q("select active from message_template_master where id='12345'"))[0].active,false);
+  assert.equal((await q("select template_data ? 'cin' as present from message_deliveries where campaign_id='00000000-0000-0000-0000-000000000010'"))[0].present,false);
+  assert.equal((await q("select (target_filter->'rows'->0) ? 'cin' as present from campaigns where id='00000000-0000-0000-0000-000000000010'"))[0].present,false);
+  await db.exec(`insert into campaigns(id,title,type,template,target_filter) values('00000000-0000-0000-0000-000000000011','New','CUSTOM','{{customer_code}} {{phone}}','{"message_id":"43"}');
+   select queue_campaign('00000000-0000-0000-0000-000000000011');`);
+  assert.equal((await q("select rendered_message from message_deliveries where campaign_id='00000000-0000-0000-0000-000000000011'"))[0].rendered_message,'mock 19999999999');
+  const updated={customer_code:'mock',name:'Updated',phone:'19999999999',area:'',profile:{status:'Active',channels:[]},is_active:true,monthly_rent:0,balance:0,discount:0};
+  await db.query('select save_customer_profiles($1::jsonb,$2::uuid)',[JSON.stringify([updated]),'00000000-0000-0000-0000-000000000001']);
+  assert.equal((await q('select name from customers'))[0].name,'Updated');
  }finally{await db.close();}
 });
 

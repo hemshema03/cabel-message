@@ -56,7 +56,7 @@ export default function ImportRecipients({
     (r) => selectedIds.has(r.id) && canSelect(r),
   );
   const visible = rows.filter((r) =>
-    `${r.customer_code ?? ""} ${r.name} ${r.cin ?? ""} ${r.phone}`
+    `${r.customer_code ?? ""} ${r.name} ${r.phone}`
       .toLowerCase()
       .includes(search.toLowerCase()),
   );
@@ -103,7 +103,7 @@ export default function ImportRecipients({
           <div className="flex flex-wrap items-center gap-2 [&>input]:max-w-xs [&>select]:max-w-xs">
             <SearchBox className="sv-field"
               aria-label="Find recipient"
-              placeholder={accountBalances ? "Find a customer ID, name, CIN or phone" : "Find a name, CIN or phone number"}
+              placeholder={accountBalances ? "Find a customer ID, name or phone" : "Find a name, customer ID or phone number"}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -137,7 +137,6 @@ export default function ImportRecipients({
                   <th className="sv-th">Customer</th>
                   <th className="sv-th">Phone</th>
                   <th className="sv-th">{reminder ? "Amount due" : "Area"}</th>
-                  <th className="sv-th">Eligibility</th>
                 </tr>
               </thead>
               <tbody className="[&>tr:nth-child(odd)]:bg-sv-row-alt [&>tr:nth-child(even)]:bg-sv-page">
@@ -162,15 +161,6 @@ export default function ImportRecipients({
                     <td className="sv-td">{r.name}</td>
                     <td className="sv-td">{r.phone}</td>
                     <td className="sv-td">{reminder ? `₹${r.unpaid_amount ?? r.balance ?? 0}` : r.area}</td>
-                    <td className="sv-td">
-                      {canSelect(r)
-                        ? "Eligible"
-                        : r.opted_out
-                          ? "Opted out"
-                          : !r.is_active
-                            ? "Inactive"
-                            : accountBalances || announcement ? "Invalid or missing phone" : "No unpaid balance"}
-                    </td>
                   </tr>
                 ))}
               </tbody>

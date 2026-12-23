@@ -1,5 +1,5 @@
 "use client";
-import Button from '@/src/components/common/Button';
+import Button, {ButtonSpinner} from '@/src/components/common/Button';
 import Dropdown from '@/src/components/common/Dropdown';
 import Input from '@/src/components/common/Input';
 import SearchBox from '@/src/components/common/SearchBox';
@@ -22,6 +22,9 @@ import {
   accountForm,
   blankForm,
   columns,
+  newCustomerFormSchema,
+  selectMainPackage,
+  formatInstallationDateInput,
   type Account,
   type Form,
   type Master,
@@ -39,14 +42,13 @@ const tableColumns = [
   ["select", "Select"],
   ["actions", "Actions"],
   ...columns,
-  ["cin", "CIN"],
   ["channels", "Add-on channels"],
   ["monthly_total", "Monthly total"],
 ] as const;
 type ColumnKey = (typeof tableColumns)[number][0];
 const filterKeys = [
   "customer_code", "name", "mobile", "vc", "box", "mso", "street",
-  "plan", "agent", "status", "payment_status", "channels", "cin", "door",
+  "plan", "agent", "status", "payment_status", "channels", "door",
 ] as const satisfies readonly (ColumnKey | "payment_status")[];
 type FilterKey = (typeof filterKeys)[number];
 type Filters = Partial<Record<FilterKey, string>>;
@@ -152,7 +154,7 @@ function Popup({
   );
 }
 const optionalColumns = tableColumns.filter(
-  ([key]) => key !== "select" && key !== "actions" && key !== "cin",
+  ([key]) => key !== "select" && key !== "actions",
 );
 const configurableColumns = [...optionalColumns, ["actions", "Actions"]] as const;
 const columnKeys: ColumnKey[] = configurableColumns.map(([key]) => key);
@@ -188,7 +190,7 @@ function monthlyRent(base: string | number, channelFee: number, discount: string
   );
 }
 const idOrder = new Intl.Collator("en-IN", { numeric: true });
-function Profile({
+export function Profile({
   form,
   setForm,
   masters,
@@ -236,6 +238,12 @@ function Profile({
   const matchingChannels = channels.filter((item) =>
     item.name.toLowerCase().includes(channelSearch.trim().toLowerCase()),
   );
+  const fieldOrder:Record<string,string[]>={
+    'Customer details':['name','customer_code','status','door','street','area','city','mobile','agent'],
+    'Connection details':['box','vc','mso','plan','monthly_rent','balance','installation_amount'],
+  };
+  const requiredFields=new Set(['customer_code','door','street','area','city','mobile','agent','vc','plan','monthly_rent']);
+  const canSave=editing||newCustomerFormSchema.safeParse(form).success;
   return (
     <form
       className="bg-white"
@@ -250,7 +258,7 @@ function Profile({
           {(["Customer details", "Connection details"] as const).map(
             (section) => (
               <section key={section} className="min-w-0 space-y-3 max-md:rounded-md max-md:bg-white max-md:p-3 max-md:shadow-sm">
-                <h3 className="font-bold text-sv-muted uppercase">{section}</h3>
+                <div className="flex items-center justify-between gap-3"><h3 className="font-bold text-sv-muted uppercase">{section}</h3>{section === "Connection details" && !editing && <span className="text-xs text-sv-muted"><span className="font-bold text-sv-red">*</span> Required field</span>}</div>
                 <div
                   className={
                     section === "Connection details"
@@ -264,20 +272,8 @@ function Profile({
                     </h4>
                   )}
                   {columns
-                    .filter(
-                      ([key]) =>
-                        [
-                          "box",
-                          "vc",
-                          "mso",
-                          "plan",
-                          "agent",
-                          "monthly_rent",
-                          "installation_amount",
-                          "balance",
-                        ].includes(key) ===
-                        (section === "Connection details"),
-                    )
+                    .filter(([key]) => fieldOrder[section].includes(key))
+                    .sort(([first],[second])=>fieldOrder[section].indexOf(first)-fieldOrder[section].indexOf(second))
                     .map(([key, label]) => (
                       <Fragment key={key}>
                         {key === "door" && (
@@ -288,10 +284,11 @@ function Profile({
                         {key === "street" ? (
                           <div key={key}>
                             <label className="sv-form-row">
-                              Street
+                              <span>Street {!editing&&<span className="text-sv-red" aria-hidden="true">*</span>}</span>
                               <Dropdown
                                 className="sv-field"
                                 disabled={!streets.length}
+                                required={!editing}
                                 value={form.street_id ?? ""}
                                 onChange={(event) => {
                                   const street = streets.find(
@@ -339,34 +336,30 @@ function Profile({
                                 : "sv-form-row"
                             }
                           >
-                            {key === "monthly_rent"
-                              ? "BASE PLAN AMOUNT"
-                              : label}
+                            <span>{key === "monthly_rent" ? "BASE PLAN AMOUNT" : label}{(!editing&&requiredFields.has(key)||editing&&key==='customer_code')&&<> <span className="text-sv-red" aria-hidden="true">*</span></>}</span>
                             {key === "plan" || key === "agent" ? (
                               <Dropdown
                                 className="sv-field"
                                 value={form[key]}
+                                required={!editing}
                                 onChange={(e) => {
                                   const value = e.target.value;
-                                  const plan = masters.find(
-                                    (m) =>
-                                      m.kind === "plan" && m.name === value,
-                                  );
-                                  setForm({
-                                    ...form,
-                                    [key]: value,
-                                    ...(key === "plan" && plan
-                                      ? { monthly_rent: String(plan.amount) }
-                                      : {}),
-                                  });
+                                  if(key==='plan')setForm(selectMainPackage(form,masters.find(m=>m.kind==='plan'&&m.name===value),editing));
+                                  else change(key,value);
                                 }}
                               >
-                                <option value="">None</option>
+                                <option value="">{key==='plan'?'Select main package':'Select collection agent'}</option>
                                 {masters
                                   .filter((m) => m.kind === key)
                                   .map((m) => (
                                     <option key={m.name}>{m.name}</option>
                                   ))}
+                              </Dropdown>
+                            ) : key === "box" ? (
+                              <Dropdown className="sv-field" value={form.box} onChange={event=>change('box',event.target.value)}>
+                                <option value="">Select HD or SD</option>
+                                {editing&&form.box&&!['HD','SD'].includes(form.box)&&<option value={form.box}>{form.box}</option>}
+                                <option value="HD">HD</option><option value="SD">SD</option>
                               </Dropdown>
                             ) : key === "status" ? (
                               <Dropdown
@@ -387,11 +380,12 @@ function Profile({
                             ) : (
                               <Input
                                 className="sv-field"
-                                required={key === "customer_code" || key === "balance"}
+                                required={key === "customer_code" || (editing&&key === "balance") || (!editing&&requiredFields.has(key))}
                                 value={form[key]}
                                 readOnly={
                                   key === "area" ||
-                                  key === "city"
+                                  key === "city" ||
+                                  (!editing&&key === "monthly_rent")
                                 }
                                 type={
                                   key === "monthly_rent" || key === "installation_amount" || key === "balance"
@@ -405,21 +399,12 @@ function Profile({
                             )}
                           </label>
                         )}
+                        {key === "installation_amount" && <label className="sv-form-row"><span>INSTALLATION DATE</span><Input className="sv-field" type="text" inputMode="numeric" placeholder="DD/MM/YYYY" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" maxLength={10} value={form.installation_date} onChange={event=>change('installation_date',formatInstallationDateInput(event.target.value))}/></label>}
                       </Fragment>
                     ))}
-                  {section === "Customer details" && (
-                    <label className="sv-form-row">
-                      CIN
-                      <Input
-                        className="sv-field"
-                        value={form.cin}
-                        onChange={(e) => change("cin", e.target.value)}
-                      />
-                    </label>
-                  )}
                   {section === "Connection details" && <label className="sv-form-row">
                     Monthly discount (INR)
-                    <Input className="sv-field" type="number" min="0" max="9999999999" step="0.01" required value={form.discount} onChange={(event) => change("discount", event.target.value)} />
+                    <Input className="sv-field" type="number" min="0" max="9999999999" step="0.01" value={form.discount} onChange={(event) => change("discount", event.target.value)} />
                   </label>}
                 </div>
                 {section === "Connection details" && (
@@ -500,7 +485,7 @@ function Profile({
                         <p>Create channels in Masters to assign them here.</p>
                       )}
                     </details>
-                    <p aria-live="polite">
+                    {editing&&<p aria-live="polite">
                       <strong>
                         Monthly rent{" "}
                         {currency.format(
@@ -510,7 +495,7 @@ function Profile({
                       {" · "}
                       {currency.format(Number(form.monthly_rent))} base +{" "}
                       {currency.format(channelFee)} add-ons − {currency.format(Number(form.discount || 0))} discount
-                    </p>
+                    </p>}
                   </>
                 )}
               </section>
@@ -518,7 +503,7 @@ function Profile({
           )}
         </div>
         <div className="sv-footer">
-          <Button className="sv-button bg-sv-primary text-white">
+          <Button className="sv-button bg-sv-primary text-white" loading={busy} disabled={!canSave}>
             Save customer
           </Button>
           <Button
@@ -566,6 +551,7 @@ export default function CustomerAccounts({
   const [draftDescending, setDraftDescending] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [agentEdit, setAgentEdit] = useState<{ original: string; name: string } | null>(null);
   const [mobileDetails, setMobileDetails] = useState<string | null>(null);
   const [payment, setPayment] = useState<{ row: Account; amount: string } | null>(null);
@@ -663,7 +649,6 @@ export default function CustomerAccounts({
       ![
         row.customer_code,
         row.name,
-        row.cin,
         row.phone,
         row.area,
         row.profile.agent,
@@ -714,6 +699,9 @@ export default function CustomerAccounts({
       cell.textContent = label;
       header.appendChild(cell);
     }
+    const remarksHeader = doc.createElement("th");
+    remarksHeader.textContent = "Remarks";
+    header.appendChild(remarksHeader);
     const body = table.createTBody();
     for (const row of filtered) {
       const form = accountForm(row);
@@ -728,6 +716,7 @@ export default function CustomerAccounts({
         else value = form[key];
         tableRow.insertCell().textContent = value || "—";
       }
+      tableRow.insertCell();
     }
     doc.body.appendChild(table);
     printWindow.addEventListener("afterprint", () => frame.remove(), { once: true });
@@ -902,6 +891,7 @@ export default function CustomerAccounts({
                   <Button
                     className="sv-button bg-sv-primary text-white"
                     disabled={busy}
+                    loading={busy}
                   >
                     Add street
                   </Button>
@@ -985,6 +975,7 @@ export default function CustomerAccounts({
                   <Button
                     className="sv-button bg-sv-primary text-white"
                     disabled={busy}
+                    loading={busy}
                   >
                     Add {kind}
                   </Button>
@@ -1019,17 +1010,17 @@ export default function CustomerAccounts({
                             )}
                             {priced && <td className="sv-td">{pricedEdit?.original === item.name ? (
                               <div className="flex gap-2">
-                                <Button type="button" className="sv-button bg-sv-primary text-white" disabled={busy || !pricedEdit.name.trim() || pricedEdit.amount === "" || !Number.isFinite(Number(pricedEdit.amount)) || Number(pricedEdit.amount) < 0} onClick={() => void save({ action: "edit-priced-master", kind, oldName: pricedEdit.original, name: pricedEdit.name, amount: Number(pricedEdit.amount) }, () => setPricedEdit(null))}>Save</Button>
+                                <Button type="button" className="sv-button bg-sv-primary text-white" disabled={busy || !pricedEdit.name.trim() || pricedEdit.amount === "" || !Number.isFinite(Number(pricedEdit.amount)) || Number(pricedEdit.amount) < 0} onClick={() => save({ action: "edit-priced-master", kind, oldName: pricedEdit.original, name: pricedEdit.name, amount: Number(pricedEdit.amount) }, () => setPricedEdit(null))}>Save</Button>
                                 <Button type="button" className="sv-button border border-sv-border" disabled={busy} onClick={() => setPricedEdit(null)}>Cancel</Button>
                               </div>
                             ) : <div className="flex gap-2">
                               <Button type="button" className="sv-button border border-sv-border" disabled={busy} aria-label={"Edit " + item.name} onClick={() => { setError(""); setPricedEdit({ original: item.name, name: item.name, amount: String(item.amount) }); }}>Edit</Button>
-                              <Button type="button" className="sv-button bg-sv-red text-white" disabled={busy} aria-label={"Delete " + item.name} onClick={() => { if (confirm("Delete " + item.name + "? Items assigned to customers cannot be deleted.")) void save({ action: "delete-priced-master", kind, oldName: item.name }); }}>Delete</Button>
+                              <Button type="button" className="sv-button bg-sv-red text-white" disabled={busy} aria-label={"Delete " + item.name} onClick={() => { if (confirm("Delete " + item.name + "? Items assigned to customers cannot be deleted.")) return save({ action: "delete-priced-master", kind, oldName: item.name }); }}>Delete</Button>
                             </div>}</td>}
                             {!priced && <td className="sv-td">
                               {agentEdit?.original === item.name ? (
                                 <div className="flex gap-2">
-                                  <Button type="button" className="sv-button bg-sv-primary text-white" disabled={busy || !agentEdit.name.trim()} onClick={() => void save({ action: "rename-agent", oldName: agentEdit.original, newName: agentEdit.name }, () => setAgentEdit(null))}>Save</Button>
+                                  <Button type="button" className="sv-button bg-sv-primary text-white" disabled={busy || !agentEdit.name.trim()} onClick={() => save({ action: "rename-agent", oldName: agentEdit.original, newName: agentEdit.name }, () => setAgentEdit(null))}>Save</Button>
                                   <Button type="button" className="sv-button border border-sv-border" disabled={busy} onClick={() => setAgentEdit(null)}>Cancel</Button>
                                 </div>
                               ) : <Button type="button" className="sv-button border border-sv-border" disabled={busy} aria-label={"Edit collection agent " + item.name} onClick={() => { setError(""); setAgentEdit({ original: item.name, name: item.name }); }}>Edit</Button>}
@@ -1058,7 +1049,7 @@ export default function CustomerAccounts({
           <label className="sv-label">Amount paid<Input className="sv-field" type="number" min="0.01" max={payment.row.balance} step="0.01" required value={payment.amount} onChange={(event) => setPayment({ ...payment, amount: event.target.value })} /></label>
           <p>Remaining balance: {currency.format(Math.max(0, Number(payment.row.balance) - (Number(payment.amount) || 0)))}</p>
           {error && <p role="alert" className="text-red-600">{error}</p>}
-          <Button className="sv-button bg-sv-blue text-white" disabled={busy}>Confirm payment</Button>
+          <Button className="sv-button bg-sv-blue text-white" disabled={busy} loading={busy}>Confirm payment</Button>
         </form>
       </Popup>}
       {mobileDetails && (() => {
@@ -1080,12 +1071,12 @@ export default function CustomerAccounts({
             </>}</div>
             <details open className="mt-2 overflow-hidden rounded-md border border-gray-200 bg-white shadow-sm">
               <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-3 text-sm font-medium"><span className="grid size-9 place-items-center rounded-full bg-[#566cff] text-white"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="m8 2 4 4 4-4M10 10l5 3-5 3z"/></svg></span><span className="flex-1 text-center">Subscription Details</span><span className="text-[#566cff]" aria-hidden="true">&#8963;</span></summary>
-              <div className="mx-1 rounded bg-[#4053b5] px-3 py-3 text-center text-sm font-semibold text-white">VC Number : <span className="break-all">{form.vc || "Not available"}</span>{form.vc && <Button type="button" className="ml-2" aria-label="Copy VC number" onClick={() => { void navigator.clipboard.writeText(form.vc).then(() => toast.success("VC number copied."), () => toast.error("Could not copy VC number.")); }}><svg aria-hidden="true" className="inline" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="8" y="8" width="11" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg></Button>}</div>
+              <div className="mx-1 rounded bg-[#4053b5] px-3 py-3 text-center text-sm font-semibold text-white">VC Number : <span className="break-all">{form.vc || "Not available"}</span>{form.vc && <Button type="button" className="ml-2" aria-label="Copy VC number" onClick={() => navigator.clipboard.writeText(form.vc).then(() => toast.success("VC number copied."), () => toast.error("Could not copy VC number."))}><svg aria-hidden="true" className="inline" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="8" y="8" width="11" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg></Button>}</div>
               <table className="my-3 w-full text-left text-xs"><thead className="border-y border-gray-300"><tr><th className="px-2 py-1">Subscription</th><th className="px-2 py-1 text-right">Amount</th></tr></thead><tbody><tr><td className="px-2 py-1">{form.plan || "Main package"}</td><td className="px-2 py-1 text-right">{currency.format(Number(row.monthly_rent))}</td></tr>{form.channels.length > 0 && <tr><td className="px-2 py-1">{form.channels.join(", ")}</td><td className="px-2 py-1 text-right">{currency.format(Number(row.channel_fee))}</td></tr>}{Number(row.discount) > 0 && <tr><td className="px-2 py-1">Discount</td><td className="px-2 py-1 text-right">-{currency.format(Number(row.discount))}</td></tr>}<tr className="border-y border-gray-300 font-semibold"><td className="px-2 py-1">Total</td><td className="px-2 py-1 text-right">{currency.format(monthlyRent(row.monthly_rent, row.channel_fee, row.discount))}</td></tr></tbody></table>
             </details>
             <div className="grid grid-cols-2 gap-2 py-4 text-center"><div><strong className="text-[#ff2675]">{currency.format(monthlyRent(row.monthly_rent, row.channel_fee, row.discount))}</strong><p className="mt-1 text-[10px] tracking-wide text-gray-500">Monthly Subscription</p></div><div><strong className="text-red-500">{currency.format(row.balance)}</strong><p className="mt-1 text-[10px] tracking-wide text-gray-500">Outstanding Amount</p></div></div>
             <div className="flex gap-2"><Button type="button" className="min-h-10 flex-1 rounded-full bg-[#4053b5] text-sm font-semibold text-white shadow disabled:opacity-50" disabled={busy || row.balance <= 0} onClick={() => { setMobileDetails(null); setError(""); setPayment({ row, amount: String(row.balance) }); }}>+ Payment</Button></div>
-            <details className="mt-3 text-sm"><summary className="cursor-pointer text-gray-500">More actions</summary><div className="mt-2 flex flex-wrap items-center gap-3"><label className="flex items-center gap-2"><Input type="checkbox" checked={selected.includes(row.id)} disabled={busy} onChange={(event) => { setSelected(event.target.checked ? [...selected, row.id] : selected.filter((id) => id !== row.id)); }} /> Select for bulk actions</label><Button type="button" className="text-red-600 underline" disabled={busy} onClick={() => { if (confirm("Delete " + row.name + " (" + row.customer_code + ") and their bills?")) void save({ action: "delete", id: row.id }, () => setMobileDetails(null)); }}>Delete customer</Button></div></details>
+            <details className="mt-3 text-sm"><summary className="cursor-pointer text-gray-500">More actions</summary><div className="mt-2 flex flex-wrap items-center gap-3"><label className="flex items-center gap-2"><Input type="checkbox" checked={selected.includes(row.id)} disabled={busy} onChange={(event) => { setSelected(event.target.checked ? [...selected, row.id] : selected.filter((id) => id !== row.id)); }} /> Select for bulk actions</label><Button type="button" className="text-red-600 underline" disabled={busy} onClick={() => { if (confirm("Delete " + row.name + " (" + row.customer_code + ") and their bills?")) return save({ action: "delete", id: row.id }, () => setMobileDetails(null)); }}>Delete customer</Button></div></details>
           </div>
         </Popup>;
       })()}
@@ -1218,8 +1209,8 @@ export default function CustomerAccounts({
             >
               <span aria-hidden="true">+</span> Customer
             </Button>
-            <label className="sv-button bg-sv-blue text-white relative overflow-hidden focus-within:outline-2 [&_input]:absolute [&_input]:inset-0 [&_input]:size-full [&_input]:cursor-pointer [&_input]:opacity-0">
-              <span aria-hidden="true">&uarr;</span> Import Excel
+            <label aria-busy={importing||undefined} className="sv-button bg-sv-blue text-white relative overflow-hidden focus-within:outline-2 [&_input]:absolute [&_input]:inset-0 [&_input]:size-full [&_input]:cursor-pointer [&_input]:opacity-0">
+              {importing?<ButtonSpinner/>:<span aria-hidden="true">&uarr;</span>} {importing?'Importing…':'Import Excel'}
               <Input
                 className="max-w-full"
                 type="file"
@@ -1239,7 +1230,8 @@ export default function CustomerAccounts({
                     return;
                   const data = new FormData();
                   data.set("file", file);
-                  void save(data);
+                  setImporting(true);
+                  void save(data).finally(()=>setImporting(false));
                 }}
               />
             </label>
@@ -1580,7 +1572,7 @@ export default function CustomerAccounts({
                                   ") and their bills?",
                               )
                             )
-                              void save({ action: "delete", id: row.id }, () =>
+                              return save({ action: "delete", id: row.id }, () =>
                                 setEditor(null),
                               );
                           }}

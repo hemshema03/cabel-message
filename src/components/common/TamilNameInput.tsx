@@ -133,7 +133,7 @@ export default function TamilNameInput({value,onChange}:{value:string;onChange:(
   const id=useId();
   const {dictate,listening,requesting,hint}=useTamilDictation(onChange);
   return <div className="sv-form-row [&_small]:text-sv-muted sm:[&_small]:col-start-2 [&_small:empty]:hidden">
-    <label className="sv-label" htmlFor={id}>CUSTOMER NAME</label>
+    <label className="sv-label" htmlFor={id}><span>CUSTOMER NAME <span className="text-sv-red" aria-hidden="true">*</span></span></label>
     <div className="relative [&_input]:pr-10 [&_button]:absolute [&_button]:inset-y-px [&_button]:right-px [&_button]:grid [&_button]:w-9 [&_button]:place-items-center [&_button]:text-sv-primary">
       <Input className="sv-field" id={id} required lang="ta-IN" value={value} onChange={event=>onChange(event.target.value)}/>
       <Button type="button" onClick={dictate} disabled={requesting} aria-pressed={listening}

@@ -13,8 +13,8 @@ export default function ManualCustomer({busy,onCancel,onSave}:{busy:boolean;onCa
   catch{setError('Enter a unique STB / User ID, customer name and valid phone number.');return;}
   await onSave(values);
  }}>
- <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[['customer_code','STB No / User ID'],['cin','CIN'],['name','User Name'],['phone','Mobile Number'],['address','Address'],['area','Area'],['notes','Notes']].map(([name,label])=><label className="sv-label" key={name}>{label}<Input className="sv-field" name={name} required={['customer_code','name','phone'].includes(name)} type={name==='phone'?'tel':'text'} disabled={busy}/></label>)}</div>
+ <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[['customer_code','STB No / User ID'],['name','User Name'],['phone','Mobile Number'],['address','Address'],['area','Area'],['notes','Notes']].map(([name,label])=><label className="sv-label" key={name}>{label}<Input className="sv-field" name={name} required={['customer_code','name','phone'].includes(name)} type={name==='phone'?'tel':'text'} disabled={busy}/></label>)}</div>
  {error&&<p className="border-l-4 border-sv-red bg-red-50 px-3 py-2 text-red-900" role="alert">{error}</p>}
- <div className="flex flex-wrap items-center gap-2"><Button className="sv-button bg-sv-primary text-white" disabled={busy} type="submit">{busy?'Adding…':'Add to Announcements'}</Button><Button className="sv-button border-sv-border bg-white text-sv-text" disabled={busy} type="button" onClick={onCancel}>Cancel</Button></div>
+ <div className="flex flex-wrap items-center gap-2"><Button className="sv-button bg-sv-primary text-white" disabled={busy} loading={busy} type="submit">{busy?'Adding…':'Add to Announcements'}</Button><Button className="sv-button border-sv-border bg-white text-sv-text" disabled={busy} type="button" onClick={onCancel}>Cancel</Button></div>
  </form></section>;
 }

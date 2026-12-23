@@ -21,12 +21,14 @@ test('template master rejects invalid fields and reserved IDs',()=>{
 });
 
 test('customer details are mapped into template variables in order',()=>{
- const entry=templateMasterSchema.parse({id:'12345',label:'Details',body:'{{name}} {{customer_code}} {{cin}} {{phone}}',unpaid:false,active:true});
+ const entry=templateMasterSchema.parse({id:'12345',label:'Details',body:'{{name}} {{customer_code}} {{phone}}',unpaid:false,active:true});
  const template=messagingSettings(undefined,[entry]).templates.find(item=>item.id===entry.id);
  assert.ok(template);
- const request=prepareSend(template,{name:'Ravi',area:'',customer_code:'A-12',cin:'000123',phone:'919876543210'},'919876543210');
- assert.deepEqual(request.parameters,['Ravi','A-12','000123','919876543210']);
- assert.throws(()=>prepareSend(template,{name:'Ravi',area:'',customer_code:'A-12',phone:'919876543210'},'919876543210'),/Missing or invalid template variable/);
+ const request=prepareSend(template,{name:'Ravi',area:'',customer_code:'A-12',phone:'919876543210'},'919876543210');
+ assert.deepEqual(request.parameters,['Ravi','A-12','919876543210']);
+ assert.throws(()=>prepareSend(template,{name:'Ravi',area:'',phone:'919876543210'},'919876543210'),/Missing or invalid template variable/);
+ assert.equal(templateMasterSchema.safeParse({...entry,body:'{{cin}}'}).success,false);
+ assert.equal(messagingSettings(undefined,[{...entry,body:'{{cin}}'}]).templates.some(item=>item.id===entry.id),false);
 });
 
 test('migration moves the payment request into the database with its required parameters',async()=>{

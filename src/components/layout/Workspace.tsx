@@ -22,7 +22,6 @@ type Row = {
   name: string;
   phone: string;
   customer_code: string;
-  cin: string;
   area: string;
   is_active: boolean;
   opted_out: boolean;

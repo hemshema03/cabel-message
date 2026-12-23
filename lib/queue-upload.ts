@@ -18,15 +18,13 @@ export async function queueUpload(db:SupabaseClient,id:string){
    const contacts=batch.map(({unpaid_amount,...contact})=>{void unpaid_amount;return contact;});
    const inserted=await db.from('customers').upsert(contacts,{onConflict:'customer_code',ignoreDuplicates:true});
    if(inserted.error)throw inserted.error;
-   const cinRows=contacts.filter(contact=>contact.cin).map(({customer_code,cin})=>({customer_code,cin}));
-   if(cinRows.length){const synced=await db.rpc('update_customer_cins',{rows:cinRows});if(synced.error)throw synced.error;}
    const lookup=await db.from('customers').select('id,customer_code,is_active,opted_out').in('customer_code',batch.map(row=>row.customer_code));
    if(lookup.error)throw lookup.error;
    const deliveries=batch.flatMap(row=>{
     const contact=lookup.data?.find(c=>c.customer_code===row.customer_code);
     if(!contact)throw new Error('Unable to find an uploaded customer. Try sending again.');
     const delivery=uploadDelivery(id,row,contact,campaign.template);return delivery?[{...delivery,template_data:{
-     id:campaign.target_filter.message_id,unpaid:true,name:row.name,area:row.area,customer_code:row.customer_code,cin:row.cin,phone:row.phone,unpaid_amount:row.unpaid_amount,
+     id:campaign.target_filter.message_id,unpaid:true,name:row.name,area:row.area,customer_code:row.customer_code,phone:row.phone,unpaid_amount:row.unpaid_amount,
     }}]:[];
    });
    if(deliveries.length){const saved=await db.from('message_deliveries').upsert(deliveries,{onConflict:'campaign_id,customer_id',ignoreDuplicates:true});if(saved.error)throw saved.error;}
@@ -61,13 +59,13 @@ export async function queueBalanceReminders(db:SupabaseClient,id:string){
   if(accrued.error)throw accrued.error;
   const deliveries=[];
   for(let offset=0;offset<ids.length;offset+=100){
-   const {data,error}=await db.from('customers').select('id,customer_code,cin,name,area,balance,phone,is_active,opted_out').in('id',ids.slice(offset,offset+100));
+   const {data,error}=await db.from('customers').select('id,customer_code,name,area,balance,phone,is_active,opted_out').in('id',ids.slice(offset,offset+100));
    if(error)throw error;
    for(const row of data??[]){
     if(Number(row.balance)<=0||!row.is_active||row.opted_out||!/^[1-9]\d{10,14}$/.test(row.phone))continue;
     deliveries.push({campaign_id:id,customer_id:row.id,recipient_phone:row.phone,
-     template_data:{id:campaign.target_filter.message_id,unpaid:true,name:row.name,area:row.area||'your area',customer_code:row.customer_code??'',cin:row.cin??'',phone:row.phone,unpaid_amount:row.balance},
-     rendered_message:render(campaign.template,{name:row.name,area:row.area||'your area',customer_code:row.customer_code??'',cin:row.cin??'',phone:row.phone,amount:String(row.balance)}),status:'QUEUED'});
+     template_data:{id:campaign.target_filter.message_id,unpaid:true,name:row.name,area:row.area||'your area',customer_code:row.customer_code??'',phone:row.phone,unpaid_amount:row.balance},
+     rendered_message:render(campaign.template,{name:row.name,area:row.area||'your area',customer_code:row.customer_code??'',phone:row.phone,amount:String(row.balance)}),status:'QUEUED'});
    }
   }
   if(deliveries.length){
