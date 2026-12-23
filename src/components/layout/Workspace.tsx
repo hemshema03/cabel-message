@@ -38,7 +38,6 @@ type Row = {
 const nav = [
   ["dashboard", "Dashboard", "▦"],
   ["accounts", "All customers", "◎"],
-  ["unpaid", "Unpaid bills", "₹"],
   ["customers", "Announcements", "♧"],
   ["masters", "Masters", "◇"],
   ["history", "Message history", "↗"],
