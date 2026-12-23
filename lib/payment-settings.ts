@@ -9,29 +9,33 @@ export const paymentSettingsSchema=z.object({
  },'Enter a valid HTTPS payment link.'),
 });
 export type PaymentSettings=z.infer<typeof paymentSettingsSchema>;
-const bucket='payment-settings',object='payment.json';
 
 export async function readPaymentSettings(db:SupabaseClient):Promise<PaymentSettings>{
- const result=await db.storage.from(bucket).download(object);
- if(result.error){
-  if(['400','404'].includes(String(result.error.statusCode))&&/not found|does not exist/i.test(result.error.message)){
-   return {gpay:process.env.GPAY_NUMBER?.trim()??'',link:process.env.PAYMENT_LINK?.trim()??''};
-  }
-  throw new Error('Unable to load payment settings.');
+ const result=await db.from('payment_settings').select('gpay,link').eq('id',true).maybeSingle();
+ if(result.error)throw new Error('Unable to load payment settings from the database.');
+ if(result.data){
+  try{return paymentSettingsSchema.parse(result.data);}
+  catch{throw new Error('Saved payment settings are invalid.');}
  }
- try{return paymentSettingsSchema.parse(JSON.parse(await result.data.text()));}
+ // Copy settings saved by earlier versions once, without overwriting a concurrent save.
+ const legacy=await db.storage.from('payment-settings').download('payment.json');
+ if(legacy.error){
+  if(['400','404'].includes(String(legacy.error.statusCode))&&/not found|does not exist/i.test(legacy.error.message))return {gpay:'',link:''};
+  throw new Error('Unable to load previous payment settings.');
+ }
+ let settings:PaymentSettings;
+ try{settings=paymentSettingsSchema.parse(JSON.parse(await legacy.data.text()));}
  catch{throw new Error('Saved payment settings are invalid.');}
+ const migrated=await db.from('payment_settings').upsert({id:true,...settings},{onConflict:'id',ignoreDuplicates:true});
+ if(migrated.error)throw new Error('Unable to migrate payment settings to the database.');
+ const current=await db.from('payment_settings').select('gpay,link').eq('id',true).single();
+ if(current.error)throw new Error('Unable to load payment settings from the database.');
+ return paymentSettingsSchema.parse(current.data);
 }
 
 export async function savePaymentSettings(db:SupabaseClient,settings:PaymentSettings){
  const validated=paymentSettingsSchema.parse(settings);
- const found=await db.storage.getBucket(bucket);
- if(found.error){
-  if(String(found.error.statusCode)!=='404')throw new Error('Unable to access payment settings storage.');
-  const created=await db.storage.createBucket(bucket,{public:false,fileSizeLimit:8192,allowedMimeTypes:['application/json']});
-  if(created.error&&!/already exists/i.test(created.error.message))throw new Error('Unable to create payment settings storage.');
- }
- const result=await db.storage.from(bucket).upload(object,JSON.stringify(validated),{contentType:'application/json',upsert:true,cacheControl:'0'});
- if(result.error)throw new Error('Unable to save payment settings. Check Supabase storage.');
+ const result=await db.from('payment_settings').upsert({id:true,...validated},{onConflict:'id'});
+ if(result.error)throw new Error('Unable to save payment settings to the database.');
  return validated;
 }

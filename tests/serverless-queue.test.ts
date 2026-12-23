@@ -48,7 +48,7 @@ test('processor bounds batches, saves IDs, holds uncertain sends, and releases l
    if(mode==='timeout')throw new Error('Mock timeout');if(mode==='rejected')throw new Fast2SmsError(400);
    return mode==='missing-id'?'':'mock-message-id';
   };
-  const run=processQueue(db,{send,pause:async()=>{},paymentSettings:{gpay:'9876543210',link:'https://example.com/pay?a=1&b=2'}});
+  const run=processQueue(db,{send,pause:async()=>{},paymentSettings:{gpay:'9876543210',link:'https://example.com/pay?a=1&b=2'},masterTemplates:[{id:'43',label:'Service',unpaid:false,body:'Hi {{name}}',active:true}]});
   if(mode==='save-failure')await assert.rejects(run);else await run;
   assert.ok(sends<=5);if(mode==='stopped'||mode==='busy')assert.equal(sends,0);
   if(mode!=='busy')assert.equal(calls.at(-1)?.name,'release_queue');
@@ -108,6 +108,7 @@ test('real PostgreSQL migration: claims, interrupted recovery, stop, acknowledge
   }
   await db.exec(readFileSync('supabase/migrations/0010_fast2sms.sql','utf8'));
   await db.exec(readFileSync('supabase/migrations/0011_payment_receipts.sql','utf8'));
+  await db.exec(readFileSync('supabase/migrations/0016_customer_template_fields.sql','utf8'));
   const q=async(sql:string)=>(await db.query<Record<string,unknown>>(sql)).rows;
   assert.equal((await q('select queue_pending() as pending'))[0].pending,false);
   await db.exec("insert into customers(id,customer_code,name,phone) values('00000000-0000-0000-0000-000000000001','mock','Mock','19999999999');insert into campaigns(id,title,type,template,status) values('00000000-0000-0000-0000-000000000002','Mock','CUSTOM','Mock','QUEUED');insert into message_deliveries(id,customer_id,campaign_id) values('00000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002');");
@@ -154,8 +155,14 @@ test('real PostgreSQL migration: claims, interrupted recovery, stop, acknowledge
   `);
   const [receipt]=await q("select template_data,rendered_message from message_deliveries where template_data->>'receipt'='true'");
   assert.equal(receipt.rendered_message,'amount: 1100.12');
-  assert.deepEqual(receipt.template_data,{id:'51981',receipt:true,unpaid:false,name:'Mock',area:'',unpaid_amount:null,paid_amount:'1100.12'});
-  assert.deepEqual(bill.template_data,{id:'42',unpaid:true,name:'Mock',area:'',unpaid_amount:450.5});
+  assert.deepEqual(receipt.template_data,{id:'51981',receipt:true,unpaid:false,name:'Mock',area:'',customer_code:'mock',cin:'',phone:'19999999999',unpaid_amount:null,paid_amount:'1100.12'});
+  assert.deepEqual(bill.template_data,{id:'42',unpaid:true,name:'Mock',area:'',customer_code:'mock',cin:'',phone:'19999999999',unpaid_amount:450.5});
+  await db.exec(`update customers set cin='000123';
+   insert into campaigns(id,title,type,template,target_filter) values('00000000-0000-0000-0000-000000000010','Details','CUSTOM','{{customer_code}} {{cin}} {{phone}}','{"message_id":"43"}');
+   select queue_campaign('00000000-0000-0000-0000-000000000010');`);
+  const [details]=await q("select template_data,rendered_message from message_deliveries where campaign_id='00000000-0000-0000-0000-000000000010'");
+  assert.equal(details.rendered_message,'mock 000123 19999999999');
+  assert.equal((details.template_data as Record<string,unknown>).cin,'000123');
  }finally{await db.close();}
 });
 
@@ -174,7 +181,7 @@ test('queue budgets cap slow sends and leave final writes inside the 60s functio
 test('removed reminders are unavailable',()=>{assert.throws(()=>approvedTemplate('42',true));assert.throws(()=>approvedTemplate('44',true));});
 
 test('51984 uses a signed image and exactly three approved body parameters',async()=>{
- const template=approvedTemplate('51984',true);
+ const template=approvedTemplate('51984',true,false,{gpay:'9876543210',link:'https://example.com/pay?a=1&b=2'},[{id:'51984',label:'Payment request',body:'அன்பார்ந்த {{name}}, ₹{{amount}} GPay: {{gpay}}',unpaid:true,active:true}]);
  const contact={name:'Santhosh',area:'',unpaid_amount:250};
  const media='https://example.com/header.jpg?token=a&b=2';
  assert.throws(()=>prepareSend(template,contact,'919876543210'));

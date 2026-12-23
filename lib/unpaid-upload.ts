@@ -19,7 +19,7 @@ export function previewUnpaid(headers:string[],rows:Record<string,string>[]):Unp
   }catch{return {rowNumber:index+2,data:values,error:'Check name, STB / User ID, phone and balance in Excel.'};}
  });
 }
-export function uploadedMessage(template:string,row:UnpaidRecipient){return render(template,{name:row.name,area:row.area,amount:String(row.unpaid_amount)});}
+export function uploadedMessage(template:string,row:UnpaidRecipient){return render(template,{name:row.name,area:row.area,customer_code:row.customer_code,cin:row.cin,phone:row.phone,amount:String(row.unpaid_amount)});}
 
 export function uploadDelivery(campaign:string,row:UnpaidRecipient,contact:{id:string;is_active:boolean;opted_out:boolean},template:string){
  if(!contact.is_active||contact.opted_out)return null;

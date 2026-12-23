@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import "./globals.css";
-import Providers from "./providers";
+import Providers from "@/src/context/Providers";
 export const metadata = {
   title: "Cable Â· WhatsApp Manager",
   description: "Customer billing and service communications",

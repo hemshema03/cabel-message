@@ -1,41 +1,40 @@
 import {z} from 'zod';
-import {paymentRequest,fillTemplate,type Contact,type Template} from './message-templates';
+import {fillTemplate,type Contact,type Template} from './message-templates';
 import type {PaymentSettings} from './payment-settings';
+import type {MasterTemplate} from './template-master';
 
 const numeric=/^[1-9]\d*$/;
 const extra=z.object({id:z.string().regex(numeric),label:z.string().trim().min(1),body:z.string().trim().min(1).max(4000),unpaid:z.boolean()});
-export function messagingSettings(payment?:PaymentSettings){
+export function messagingSettings(payment?:PaymentSettings,master:MasterTemplate[]=[]){
  const missing:string[]=[];
  const templates:Template[]=[];
  const env=process.env;
  if(!env.FAST2SMS_API_KEY?.trim()||env.FAST2SMS_API_KEY==='REPLACE_ME')missing.push('FAST2SMS_API_KEY');
  if(!numeric.test(env.FAST2SMS_PHONE_NUMBER_ID??''))missing.push('FAST2SMS_PHONE_NUMBER_ID');
  const configured=missing.length===0;
- const gpay=payment?.gpay??env.GPAY_NUMBER?.trim()??'',link=payment?.link??env.PAYMENT_LINK?.trim()??'';
+ const gpay=payment?.gpay??'',link=payment?.link??'';
  const add=(item:z.infer<typeof extra> & {receipt?:boolean;imageHeader?:boolean;paymentButton?:boolean})=>{
-  const rest=item.body.replace(/{{(name|amount|area|gpay|link|paid_amount)}}/g,'');
+  const rest=item.body.replace(/{{(name|amount|area|customer_code|cin|phone|gpay|link|paid_amount)}}/g,'');
   if((!item.receipt&&item.body.includes("{{paid_amount}}"))||/{{|}}/.test(rest)||(!item.unpaid&&item.body.includes('{{amount}}'))||templates.some(t=>t.id===item.id))throw new Error('Invalid template');
   const usesGpay=item.body.includes('{{gpay}}'),usesLink=item.body.includes('{{link}}')||!!item.paymentButton;
   const invalidGpay=usesGpay&&!/^(?:\+?91)?[6-9]\d{9}$/.test(gpay);
   const invalidLink=usesLink&&(!/^https:\/\/[^|\s]+$/i.test(link)||!URL.canParse(link));
-  if(invalidGpay)missing.push('GPAY_NUMBER');
-  if(invalidLink)missing.push('PAYMENT_LINK');
+  if(invalidGpay)missing.push('GPay number in Settings');
+  if(invalidLink)missing.push('Payment link in Settings');
   if(!invalidGpay&&!invalidLink&&numeric.test(item.id))templates.push({...item,gpay:usesGpay?gpay:'',link:usesLink?link:''});
  };
- add({id:'51984',label:'Tamil payment request (payment_request)',body:paymentRequest,unpaid:true,imageHeader:true,paymentButton:true});
  if(env.FAST2SMS_EXTRA_TEMPLATES){
   try{
    const extras=extra.array().parse(JSON.parse(env.FAST2SMS_EXTRA_TEMPLATES));
-   for(const item of extras){
-    add(item);
-   }
+   for(const item of extras)if(item.id!=='51984'&&!master.some(saved=>saved.id===item.id))add(item);
   }
   catch{missing.push('FAST2SMS_EXTRA_TEMPLATES');}
  }
+ for(const item of master)if(item.active)add({...item,...(item.id==='51984'?{imageHeader:true,paymentButton:true}:{})});
  return {configured,templates,missing:[...new Set(missing)]};
 }
-export function approvedTemplate(id:string,unpaid:boolean,receipt=false,payment?:PaymentSettings){
- const settings=messagingSettings(payment);
+export function approvedTemplate(id:string,unpaid:boolean,receipt=false,payment?:PaymentSettings,master:MasterTemplate[]=[]){
+ const settings=messagingSettings(payment,master);
  const template=settings.templates.find(t=>t.id===id&&t.unpaid===unpaid&&!!t.receipt===receipt);
  if(!settings.configured||!template)throw new Error('Check Fast2SMS credentials and approved templates in Settings.');
  return template;

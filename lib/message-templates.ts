@@ -1,9 +1,3 @@
-export const paymentRequest=`அன்பார்ந்த {{name}}, உங்கள் கேபிள் டிவி நிலுவைக் கட்டணம் ₹{{amount}} ஆகும். தயவுசெய்து கட்டணத்தைச் செலுத்தவும்.
-
-GPay: {{gpay}}
-
-பணம் செலுத்தியிருந்தால், இந்தச் செய்தியைப் புறக்கணிக்கவும். நன்றி! 🙏`;
-
 export const paymentReceipt=`Dear user,
 Your last payment completed successfully
 
@@ -22,10 +16,11 @@ export type Template = {
  gpay:string;
  link:string;
 };
-export type Contact = {name:string;area:string;unpaid_amount?:number|null;paid_amount?:string};
+export type Contact = {name:string;area:string;customer_code?:string|null;cin?:string|null;phone?:string|null;unpaid_amount?:number|null;paid_amount?:string};
 export function fillTemplate(template:Template,row:Contact){
  const values:Record<string,string>={
   name:row.name,area:row.area,amount:String(row.unpaid_amount??''),
+  customer_code:row.customer_code??'',cin:row.cin??'',phone:row.phone??'',
   paid_amount:row.paid_amount??"",gpay:template.gpay,link:template.link,
  };
  const parameters:string[]=[];

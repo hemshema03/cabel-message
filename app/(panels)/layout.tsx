@@ -1,6 +1,6 @@
 import { authorized } from "@/lib/db";
 import { redirect } from "next/navigation";
-import QueueContinuation from "@/components/queue-continuation";
+import QueueContinuation from "@/src/components/layout/QueueContinuation";
 export default async function Layout({
   children,
 }: {

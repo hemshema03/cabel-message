@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {suggestMapping} from '../lib/import-mapping';
-import {eligible} from '../components/import-recipients';
+import {eligible} from '@/src/screens/messaging/ImportRecipients';
 import {reviewCustomers} from '../lib/customer-import';
 import {customer} from '../lib/domain';
 

@@ -1,2 +1,2 @@
-﻿import Workspace from '@/components/workspace';
+﻿import Workspace from '@/src/components/layout/Workspace';
 export default Workspace;

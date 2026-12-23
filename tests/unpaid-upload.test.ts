@@ -84,7 +84,7 @@ test('only selected upload rows queue; retry is idempotent and a fresh upload se
  assert.equal((await queueUpload(db,'first')).recipient_count,1);
  assert.equal((await queueUpload(db,'first')).recipient_count,1);assert.equal(tables.message_deliveries.length,1);
  assert.equal(tables.message_deliveries[0].customer_id,'a');assert.equal(tables.message_deliveries[0].recipient_phone,'919876543210');
- assert.deepEqual(tables.message_deliveries[0].template_data,{id:'42',unpaid:true,name:'New name',area:'',unpaid_amount:450});
+ assert.deepEqual(tables.message_deliveries[0].template_data,{id:'42',unpaid:true,name:'New name',area:'',customer_code:'A',cin:'',phone:'919876543210',unpaid_amount:450});
  assert.equal(tables.customers[0].name,'Old name');
  tables.campaigns.push({...campaign,id:'second',status:'DRAFT'});
  await queueUpload(db,'second');assert.equal(tables.message_deliveries.length,2);

@@ -3,6 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {sendTemplate,messagingSettings,approvedTemplate,prepareSend,Fast2SmsError} from './fast2sms';
 import {signedHeader} from './payment-header';
 import {readPaymentSettings,type PaymentSettings} from './payment-settings';
+import {readMasterTemplates,type MasterTemplate} from './template-master';
 import {sendDelayMs} from './queue-config';
 import {canClaimBefore,QUEUE_BUDGET_MS,sendTimeoutBefore,MIN_SEND_TIMEOUT_MS} from './queue-timing';
 
@@ -10,7 +11,7 @@ export function queueLog(event:string,fields:Record<string,unknown>={}){
  // Only call with identifiers, counters and codes, never request bodies or raw exceptions.
  console.info(JSON.stringify({scope:'whatsapp_queue',event,...fields}));
 }
-export async function processQueue(db:SupabaseClient,options:{campaignId?:string;deadline?:number;send?:typeof sendTemplate;pause?:(ms:number)=>Promise<void>;paymentSettings?:PaymentSettings}={}){
+export async function processQueue(db:SupabaseClient,options:{campaignId?:string;deadline?:number;send?:typeof sendTemplate;pause?:(ms:number)=>Promise<void>;paymentSettings?:PaymentSettings;masterTemplates?:MasterTemplate[]}={}){
  const token=randomUUID(),deadline=options.deadline??Date.now()+QUEUE_BUDGET_MS,send=options.send??sendTemplate;
  const delay=sendDelayMs();
  const headers=new Map<string,string>();
@@ -22,7 +23,8 @@ export async function processQueue(db:SupabaseClient,options:{campaignId?:string
  try{
   await rpc('recover_queue');
   const payment=options.paymentSettings??await readPaymentSettings(db);
-  const settings=messagingSettings(payment);
+  const master=options.masterTemplates??await readMasterTemplates(db);
+  const settings=messagingSettings(payment,master);
   if(!settings.configured||!settings.templates.length)throw new Error('Fast2SMS setup incomplete. Check Settings.');
   preflightDone=true;
   while(processed<5&&canClaimBefore(deadline)){
@@ -34,7 +36,7 @@ export async function processQueue(db:SupabaseClient,options:{campaignId?:string
    try{
     const snapshot=d.template_data;
     if(!snapshot)throw new Error('Recreate this legacy campaign using an approved template.');
-    const template=approvedTemplate(snapshot.id,snapshot.unpaid,snapshot.receipt===true,payment);
+    const template=approvedTemplate(snapshot.id,snapshot.unpaid,snapshot.receipt===true,payment,master);
     if(template.imageHeader&&!headers.has(d.campaign_id)){
      const {data,error}=await db.from('campaigns').select('target_filter').eq('id',d.campaign_id).single();
      if(error||!data?.target_filter?.header)throw new Error('Campaign image missing. Check the payment request header in Settings.');
