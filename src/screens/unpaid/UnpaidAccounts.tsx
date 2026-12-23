@@ -1,5 +1,7 @@
 "use client";
 
+import Button from '@/src/components/common/Button';
+import Dropdown from '@/src/components/common/Dropdown';
 import { useState } from "react";
 import {useFetchUnpaidCustomers} from '@/src/queries/customerQueries';
 import UnpaidUpload from "@/src/screens/unpaid/UnpaidUpload";
@@ -15,7 +17,7 @@ export default function UnpaidAccounts({ ready }: { ready: boolean }) {
   if (accounts.isError) return (
     <><div ref={setUploadTarget} /><UnpaidUpload ready={ready} uploadTarget={uploadTarget} /><section className="sv-panel" role="alert">
       <p>{accounts.error.message}</p>
-      <button className="sv-button border-sv-border bg-white" onClick={() => accounts.refetch()}>Try again</button>
+      <Button className="sv-button border-sv-border bg-white" onClick={() => accounts.refetch()}>Try again</Button>
     </section></>
   );
   if (!accounts.data.length) return <>{upload}<p className="sv-panel">No customers have an outstanding balance.</p></>;
@@ -25,10 +27,10 @@ export default function UnpaidAccounts({ ready }: { ready: boolean }) {
     <div className="flex flex-wrap items-end justify-between gap-3">
     <label className="sv-label w-full max-w-sm">
       Collection agent
-      <select className="sv-field" value={agent} onChange={event => setAgent(event.target.value)}>
+      <Dropdown className="sv-field" value={agent} onChange={event => setAgent(event.target.value)}>
         <option value="">All agents</option>
         {agents.map(name => <option key={name} value={name}>{name}</option>)}
-      </select>
+      </Dropdown>
     </label>
     <div ref={setUploadTarget} />
     </div>

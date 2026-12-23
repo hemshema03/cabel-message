@@ -1,4 +1,7 @@
 "use client";
+import Button from '@/src/components/common/Button';
+import Input from '@/src/components/common/Input';
+import SearchBox from '@/src/components/common/SearchBox';
 import toast from "react-hot-toast";
 import { useState, useRef } from "react";
 import Link from "next/link";
@@ -98,13 +101,13 @@ export default function ImportRecipients({
           {picker}
           {reminder&&<p>Only customers with an outstanding balance can receive this reminder. Balances are checked again when messages are queued.</p>}
           <div className="flex flex-wrap items-center gap-2 [&>input]:max-w-xs [&>select]:max-w-xs">
-            <input className="sv-field"
+            <SearchBox className="sv-field"
               aria-label="Find recipient"
               placeholder={accountBalances ? "Find a customer ID, name, CIN or phone" : "Find a name, CIN or phone number"}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-            <button
+            <Button
               className="sv-button border-sv-border bg-white text-sv-text"
               onClick={() =>
                 setSelected(
@@ -113,13 +116,13 @@ export default function ImportRecipients({
               }
             >
               Select all eligible
-            </button>
-            <button
+            </Button>
+            <Button
               className="sv-button border-sv-border bg-white text-sv-text"
               onClick={() => setSelected([])}
             >
               Deselect all
-            </button>
+            </Button>
             <b aria-live="polite">
               {recipients.length} of {rows.length} selected
             </b>
@@ -141,7 +144,7 @@ export default function ImportRecipients({
                 {visible.map((r) => (
                   <tr key={r.id}>
                     <td className="sv-td">
-                      <input className="size-3.5 shrink-0 accent-sv-primary"
+                      <Input className="size-3.5 shrink-0 accent-sv-primary"
                         type="checkbox"
                         aria-label={`Send to ${r.name}`}
                         checked={selectedIds.has(r.id)}
@@ -176,7 +179,7 @@ export default function ImportRecipients({
           {unpaid && !accountBalances && (
             <div className="border-l-4 border-sv-yellow bg-amber-50 px-3 py-2 text-amber-950">
               <label className="sv-label">
-                <input className="size-3.5 shrink-0 accent-sv-primary"
+                <Input className="size-3.5 shrink-0 accent-sv-primary"
                   type="checkbox"
                   checked={allowResend}
                   onChange={(e) => setAllowResend(e.target.checked)}
@@ -189,7 +192,7 @@ export default function ImportRecipients({
 
           {template&&recipients[0]&&<p className="whitespace-pre-wrap">{message(recipients[0])}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-sv-grid-border bg-white p-2">
-            <button
+            <Button
               className="sv-button bg-sv-primary text-white"
               disabled={
                 !recipients.length ||
@@ -199,7 +202,7 @@ export default function ImportRecipients({
               onClick={() => setReview(true)}
             >
               Review {recipients.length} recipients
-            </button>
+            </Button>
           </div>
         </>
       ) : (
@@ -229,14 +232,14 @@ export default function ImportRecipients({
             </p>
           )}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-sv-grid-border bg-white p-2">
-            <button
+            <Button
               className="sv-button border-sv-border bg-white text-sv-text"
               disabled={busy || !!campaign}
               onClick={() => setReview(false)}
             >
               Back to selection
-            </button>
-            <button
+            </Button>
+            <Button
               className="sv-button bg-sv-primary text-white"
               disabled={
                 !template ||
@@ -302,7 +305,7 @@ export default function ImportRecipients({
               {busy
                 ? "Queuing messages…"
                 : `Confirm & queue ${recipients.length} messages`}
-            </button>
+            </Button>
           </div>
         </>
       )}

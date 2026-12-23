@@ -1,4 +1,7 @@
 "use client";
+import Button from '@/src/components/common/Button';
+import Dropdown from '@/src/components/common/Dropdown';
+import SearchBox from '@/src/components/common/SearchBox';
 import { useState } from "react";
 import Link from "next/link";
 import {useFetchCampaignDetails} from '@/src/queries/campaignQueries';
@@ -66,9 +69,9 @@ export default function CampaignDetails({ id }: { id: string }) {
       ) : query.error ? (
         <div role="alert">
           <p>{query.error.message}</p>
-          <button className="sv-button border-sv-border bg-white text-sv-text" onClick={() => query.refetch()}>
+          <Button className="sv-button border-sv-border bg-white text-sv-text" onClick={() => query.refetch()}>
             Try again
-          </button>
+          </Button>
         </div>
       ) : (
         query.data && (
@@ -92,7 +95,7 @@ export default function CampaignDetails({ id }: { id: string }) {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-sv-grid-border bg-sv-page p-4">
               <div><p className="text-sm font-semibold text-sv-text">{rows.length} recipients</p><p className="mt-1 text-xs text-sv-muted">Updates every 10 seconds · Ordered by customer ID</p></div>
-              <button type="button" className="sv-button min-h-10 bg-sv-primary px-4 text-white" disabled={exporting || !notSent.length} onClick={() => void exportNotSent()}>{exporting ? "Preparing Excel…" : `Export not sent (${notSent.length})`}</button>
+              <Button type="button" className="sv-button min-h-10 bg-sv-primary px-4 text-white" disabled={exporting || !notSent.length} onClick={() => void exportNotSent()}>{exporting ? "Preparing Excel…" : `Export not sent (${notSent.length})`}</Button>
             </div>
             <p className="text-sm leading-relaxed text-sv-muted">
               Sent means
@@ -104,7 +107,7 @@ export default function CampaignDetails({ id }: { id: string }) {
               <h3 className="text-sm font-semibold">Delivery status</h3>
               <div className="flex flex-wrap gap-2">
               {Object.entries(counts).map(([state, count]) => (
-                <button
+                <Button
                   key={state}
                   className="sv-button min-h-9 border-sv-border bg-white px-3 text-sv-text text-xs capitalize aria-pressed:border-sv-primary aria-pressed:bg-sv-primary aria-pressed:text-white"
                   aria-pressed={status === state}
@@ -114,7 +117,7 @@ export default function CampaignDetails({ id }: { id: string }) {
                   }}
                 >
                   {state.toLowerCase()} <strong>{count}</strong>
-                </button>
+                </Button>
               ))}
               </div>
             </div>
@@ -122,7 +125,7 @@ export default function CampaignDetails({ id }: { id: string }) {
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Find recipients</h3><span className="text-xs text-sv-muted">Export includes all not-sent recipients, regardless of filters.</span></div>
               <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(220px,2fr)_minmax(140px,1fr)_minmax(140px,1fr)_auto]">
               <label className="sv-label">Search
-              <input className="sv-field"
+              <SearchBox className="sv-field"
                 aria-label="Search recipients"
                 placeholder="Search name, CIN, phone, STB / User ID or message"
                 value={search}
@@ -134,7 +137,7 @@ export default function CampaignDetails({ id }: { id: string }) {
               </label>
               <label className="sv-label">
                 Status
-                <select className="sv-field"
+                <Dropdown className="sv-field"
                   value={status}
                   onChange={(e) => {
                     setStatus(e.target.value);
@@ -147,11 +150,11 @@ export default function CampaignDetails({ id }: { id: string }) {
                       {state.toLowerCase()}
                     </option>
                   ))}
-                </select>
+                </Dropdown>
               </label>
               <label className="sv-label">
                 Area
-                <select className="sv-field"
+                <Dropdown className="sv-field"
                   value={area}
                   onChange={(e) => {
                     setArea(e.target.value);
@@ -170,9 +173,9 @@ export default function CampaignDetails({ id }: { id: string }) {
                     .map((value) => (
                       <option key={value}>{value}</option>
                     ))}
-                </select>
+                </Dropdown>
               </label>
-              <button
+              <Button
                 className="sv-button min-h-[39px] w-full border-sv-border bg-white px-4 text-sv-text lg:w-auto"
                 onClick={() => {
                   setSearch("");
@@ -182,7 +185,7 @@ export default function CampaignDetails({ id }: { id: string }) {
                 }}
               >
                 Clear filters
-              </button>
+              </Button>
               </div>
             </div>
             <div className="overflow-hidden rounded-md border border-sv-grid-border">
@@ -262,23 +265,23 @@ export default function CampaignDetails({ id }: { id: string }) {
                 {filtered.length} matching recipients of {rows.length}
               </span>
               <div className="flex flex-wrap items-center gap-2">
-                <button
+                <Button
                   className="sv-button min-h-9 border-sv-border bg-white px-3 text-sv-text"
                   disabled={!current}
                   onClick={() => setPage(current - 1)}
                 >
                   Previous
-                </button>
+                </Button>
                 <span>
                   Page {current + 1} of {lastPage + 1}
                 </span>
-                <button
+                <Button
                   className="sv-button min-h-9 border-sv-border bg-white px-3 text-sv-text"
                   disabled={current >= lastPage}
                   onClick={() => setPage(current + 1)}
                 >
                   Next
-                </button>
+                </Button>
               </div>
             </div>
           </>

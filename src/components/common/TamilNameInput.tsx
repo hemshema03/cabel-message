@@ -1,4 +1,6 @@
 'use client';
+import Button from '@/src/components/common/Button';
+import Input from '@/src/components/common/Input';
 import {useEffect,useId,useRef,useState} from 'react';
 
 type Recognition = {
@@ -120,9 +122,9 @@ function useTamilDictation(onChange:(value:string)=>void,search=false){
 export function TamilSearchMic({onChange}:{onChange:(value:string)=>void}){
   const {dictate,listening,requesting,hint}=useTamilDictation(onChange,true);
   return <div className="relative shrink-0">
-    <button type="button" className="grid h-9 w-11 place-items-center border border-l-0 border-sv-border bg-white text-sv-primary" onClick={dictate} disabled={requesting} aria-pressed={listening} aria-label={requesting?'Waiting for microphone permission':listening?'Stop Tamil dictation':'Search by voice in Tamil'} title="Search by voice in Tamil">
+    <Button type="button" className="grid h-9 w-11 place-items-center border border-l-0 border-sv-border bg-white text-sv-primary" onClick={dictate} disabled={requesting} aria-pressed={listening} aria-label={requesting?'Waiting for microphone permission':listening?'Stop Tamil dictation':'Search by voice in Tamil'} title="Search by voice in Tamil">
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0014 0v-1M12 18v4m-4 0h8"/></svg>
-    </button>
+    </Button>
     {hint && <small role="status" className="absolute right-0 top-full z-20 w-64 rounded bg-white p-2 text-sv-text shadow">{hint}</small>}
   </div>;
 }
@@ -133,13 +135,13 @@ export default function TamilNameInput({value,onChange}:{value:string;onChange:(
   return <div className="sv-form-row [&_small]:text-sv-muted sm:[&_small]:col-start-2 [&_small:empty]:hidden">
     <label className="sv-label" htmlFor={id}>CUSTOMER NAME</label>
     <div className="relative [&_input]:pr-10 [&_button]:absolute [&_button]:inset-y-px [&_button]:right-px [&_button]:grid [&_button]:w-9 [&_button]:place-items-center [&_button]:text-sv-primary">
-      <input className="sv-field" id={id} required lang="ta-IN" value={value} onChange={event=>onChange(event.target.value)}/>
-      <button type="button" onClick={dictate} disabled={requesting} aria-pressed={listening}
+      <Input className="sv-field" id={id} required lang="ta-IN" value={value} onChange={event=>onChange(event.target.value)}/>
+      <Button type="button" onClick={dictate} disabled={requesting} aria-pressed={listening}
         aria-label={listening?'Stop Tamil dictation':'Dictate customer name in Tamil'} title="Dictate name in Tamil">
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0014 0v-1M12 18v4m-4 0h8"/>
         </svg>
-      </button>
+      </Button>
     </div>
     <small role="status">{hint}</small>
   </div>;

@@ -1,4 +1,5 @@
 'use client';
+import Button from '@/src/components/common/Button';
 import Link from 'next/link';
 import {useSyncExternalStore} from 'react';
 import ImportRecipients from '@/src/screens/messaging/ImportRecipients';
@@ -31,7 +32,7 @@ export default function CustomerMessagePage(){
    </header>
    {ids===null||customers.isLoading&&!!ids?.length?<p role="status" className="sv-panel">Loading selected customers…</p>:null}
    {ids?.length===0&&<section className="sv-panel"><p>No customers are selected. Select customers on the All customers page to start a message.</p><Link className="sv-button bg-sv-primary text-white" href="/accounts">Choose customers</Link></section>}
-   {customers.error&&<section className="sv-panel" role="alert"><p>{customers.error.message}</p><button className="sv-button border-sv-border bg-white" onClick={()=>customers.refetch()}>Try again</button></section>}
+   {customers.error&&<section className="sv-panel" role="alert"><p>{customers.error.message}</p><Button className="sv-button border-sv-border bg-white" onClick={()=>customers.refetch()}>Try again</Button></section>}
    {missing>0&&customers.data&&<p className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900">{missing} selected customer(s) could not be found and won’t be included.</p>}
    {!!rows.length&&<ImportRecipients rows={rows} directory unpaid={false} ready={ready} showImage={false}/>}
   </div>

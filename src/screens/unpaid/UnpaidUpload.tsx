@@ -1,4 +1,7 @@
 "use client";
+import Button from '@/src/components/common/Button';
+import Input from '@/src/components/common/Input';
+import SearchBox from '@/src/components/common/SearchBox';
 import toast from "react-hot-toast";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -37,7 +40,7 @@ export default function UnpaidUpload({ ready, uploadTarget }: { ready: boolean; 
 
         <label className="sv-button bg-sv-blue text-white relative overflow-hidden focus-within:outline-2 [&_input]:absolute [&_input]:inset-0 [&_input]:size-full [&_input]:cursor-pointer [&_input]:opacity-0">
           {busy ? "Please wait…" : "Upload Excel"}
-          <input className="max-w-full"
+          <Input className="max-w-full"
             aria-label="Upload unpaid Excel"
             type="file"
             accept=".xlsx"
@@ -115,13 +118,13 @@ export default function UnpaidUpload({ ready, uploadTarget }: { ready: boolean; 
                 Choose recipients and compose your reminder
               </legend>
               <div className="flex flex-wrap items-center gap-2 [&>input]:max-w-xs [&>select]:max-w-xs">
-                <input className="sv-field"
+                <SearchBox className="sv-field"
                   aria-label="Find uploaded customer"
                   placeholder="Search name, CIN, phone, STB / User ID or area"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
-                <button
+                <Button
                   type="button"
                   className="sv-button border-sv-border bg-white text-sv-text"
                   onClick={() =>
@@ -133,14 +136,14 @@ export default function UnpaidUpload({ ready, uploadTarget }: { ready: boolean; 
                   }
                 >
                   Select all valid
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   className="sv-button border-sv-border bg-white text-sv-text"
                   onClick={() => setSelected([])}
                 >
                   Deselect all
-                </button>
+                </Button>
               </div>
               <div className="min-w-0 max-w-full overflow-auto max-h-[60dvh]">
                 <table className="w-full border-separate border-spacing-0">
@@ -157,7 +160,7 @@ export default function UnpaidUpload({ ready, uploadTarget }: { ready: boolean; 
                     {visible.map((row) => (
                       <tr key={row.rowNumber}>
                         <td className="sv-td">
-                          <input className="size-3.5 shrink-0 accent-sv-primary"
+                          <Input className="size-3.5 shrink-0 accent-sv-primary"
                             type="checkbox"
                             aria-label={`Send to ${row.data.name}`}
                             disabled={!!row.error}
@@ -205,7 +208,7 @@ export default function UnpaidUpload({ ready, uploadTarget }: { ready: boolean; 
                 Only selected rows from this upload will be sent. Inactive and
                 opted-out customers are skipped.
               </p>
-              <button
+              <Button
                 className="sv-button bg-sv-primary text-white"
                 disabled={
                   busy ||
@@ -251,7 +254,7 @@ export default function UnpaidUpload({ ready, uploadTarget }: { ready: boolean; 
                   : campaign
                     ? "Retry sending selected messages"
                     : `Send to ${recipients.length} selected customers`}
-              </button>
+              </Button>
             </div>
           </>
         )

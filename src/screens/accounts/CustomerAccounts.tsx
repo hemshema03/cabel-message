@@ -1,4 +1,8 @@
 "use client";
+import Button from '@/src/components/common/Button';
+import Dropdown from '@/src/components/common/Dropdown';
+import Input from '@/src/components/common/Input';
+import SearchBox from '@/src/components/common/SearchBox';
 import toast from "react-hot-toast";
 import {
   Fragment,
@@ -133,7 +137,7 @@ function Popup({
         >
           {title === "Advanced Filter" ? <><span className="md:hidden">Customer Filter &amp; Sort</span><span className="hidden md:inline">{title}</span></> : title}
         </h2>
-        <button
+        <Button
           type="button"
           aria-label="Close dialog"
           disabled={busy}
@@ -141,7 +145,7 @@ function Popup({
           onClick={onClose}
         >
           &times;
-        </button>
+        </Button>
       </header>
       {children}
     </dialog>
@@ -285,7 +289,7 @@ function Profile({
                           <div key={key}>
                             <label className="sv-form-row">
                               Street
-                              <select
+                              <Dropdown
                                 className="sv-field"
                                 disabled={!streets.length}
                                 value={form.street_id ?? ""}
@@ -312,7 +316,7 @@ function Profile({
                                     {street.name} — {street.area}, {street.city}
                                   </option>
                                 ))}
-                              </select>
+                              </Dropdown>
                             </label>
                             {!streets.length && (
                               <small>
@@ -339,7 +343,7 @@ function Profile({
                               ? "BASE PLAN AMOUNT"
                               : label}
                             {key === "plan" || key === "agent" ? (
-                              <select
+                              <Dropdown
                                 className="sv-field"
                                 value={form[key]}
                                 onChange={(e) => {
@@ -363,9 +367,9 @@ function Profile({
                                   .map((m) => (
                                     <option key={m.name}>{m.name}</option>
                                   ))}
-                              </select>
+                              </Dropdown>
                             ) : key === "status" ? (
-                              <select
+                              <Dropdown
                                 className="sv-field"
                                 value={form.status}
                                 onChange={(e) => change(key, e.target.value)}
@@ -379,9 +383,9 @@ function Profile({
                                 ].map((v) => (
                                   <option key={v}>{v}</option>
                                 ))}
-                              </select>
+                              </Dropdown>
                             ) : (
-                              <input
+                              <Input
                                 className="sv-field"
                                 required={key === "customer_code" || key === "balance"}
                                 value={form[key]}
@@ -406,7 +410,7 @@ function Profile({
                   {section === "Customer details" && (
                     <label className="sv-form-row">
                       CIN
-                      <input
+                      <Input
                         className="sv-field"
                         value={form.cin}
                         onChange={(e) => change("cin", e.target.value)}
@@ -415,7 +419,7 @@ function Profile({
                   )}
                   {section === "Connection details" && <label className="sv-form-row">
                     Monthly discount (INR)
-                    <input className="sv-field" type="number" min="0" max="9999999999" step="0.01" required value={form.discount} onChange={(event) => change("discount", event.target.value)} />
+                    <Input className="sv-field" type="number" min="0" max="9999999999" step="0.01" required value={form.discount} onChange={(event) => change("discount", event.target.value)} />
                   </label>}
                 </div>
                 {section === "Connection details" && (
@@ -453,7 +457,7 @@ function Profile({
                       </summary>
                       {channels.length ? (
                         <div className="grid gap-2 p-2">
-                          <input
+                          <SearchBox
                             className="sv-field"
                             type="search"
                             aria-label="Search add-on channels"
@@ -469,7 +473,7 @@ function Profile({
                           <div className="max-h-52 overflow-auto">
                             {matchingChannels.map((channel) => (
                               <label className="relative flex items-center gap-2 p-1.5 hover:bg-sv-page" key={channel.name}>
-                                <input
+                                <Input
                                   className="peer absolute inset-0 z-10 m-0 size-full cursor-pointer opacity-0"
                                   type="checkbox"
                                   checked={form.channels.includes(channel.name)}
@@ -514,16 +518,16 @@ function Profile({
           )}
         </div>
         <div className="sv-footer">
-          <button className="sv-button bg-sv-primary text-white">
+          <Button className="sv-button bg-sv-primary text-white">
             Save customer
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             className="sv-button border-sv-border bg-white text-sv-text"
             onClick={onClose}
           >
             Cancel
-          </button>
+          </Button>
         </div>
       </fieldset>
     </form>
@@ -613,7 +617,7 @@ export default function CustomerAccounts({
         className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
       >
         {masterSections.map((section) => (
-          <button
+          <Button
             key={section.kind}
             type="button"
             className="flex items-center justify-between rounded-sv border border-sv-border border-t-[3px] border-t-sv-primary bg-white px-4 py-5 text-base font-semibold hover:bg-sv-row-alt"
@@ -621,19 +625,19 @@ export default function CustomerAccounts({
           >
             {section.title}
             <span aria-hidden="true"> &rarr;</span>
-          </button>
+          </Button>
         ))}
-        <button type="button" className="flex items-center justify-between rounded-sv border border-sv-border border-t-[3px] border-t-sv-primary bg-white px-4 py-5 text-base font-semibold hover:bg-sv-row-alt" onClick={() => openCategory("templates")}>WhatsApp templates <span aria-hidden="true"> &rarr;</span></button>
+        <Button type="button" className="flex items-center justify-between rounded-sv border border-sv-border border-t-[3px] border-t-sv-primary bg-white px-4 py-5 text-base font-semibold hover:bg-sv-row-alt" onClick={() => openCategory("templates")}>WhatsApp templates <span aria-hidden="true"> &rarr;</span></Button>
       </nav>
     );
   const back = masterPage && (
-    <button
+    <Button
       className="sv-button border-sv-border bg-white text-sv-text"
       disabled={busy}
       onClick={() => openCategory(null)}
     >
       &larr; Back to Masters
-    </button>
+    </Button>
   );
   if (masterPage && category === "templates") return <div className="space-y-4">{back}<TemplateMaster/></div>;
   if (query.isPending) return <p role="status">Loading customer accounts…</p>;
@@ -646,7 +650,7 @@ export default function CustomerAccounts({
           role="alert"
         >
           {query.error?.message}{" "}
-          <button onClick={() => query.refetch()}>Retry</button>
+          <Button onClick={() => query.refetch()}>Retry</Button>
         </p>
       </>
     );
@@ -869,7 +873,7 @@ export default function CustomerAccounts({
                   <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <label className="sv-label">
                       Street name
-                      <input
+                      <Input
                         className="sv-field"
                         name="name"
                         required
@@ -878,7 +882,7 @@ export default function CustomerAccounts({
                     </label>
                     <label className="sv-label">
                       Area
-                      <input
+                      <Input
                         className="sv-field"
                         name="area"
                         required
@@ -887,7 +891,7 @@ export default function CustomerAccounts({
                     </label>
                     <label className="sv-label">
                       City
-                      <input
+                      <Input
                         className="sv-field"
                         name="city"
                         required
@@ -895,12 +899,12 @@ export default function CustomerAccounts({
                       />
                     </label>
                   </div>
-                  <button
+                  <Button
                     className="sv-button bg-sv-primary text-white"
                     disabled={busy}
                   >
                     Add street
-                  </button>
+                  </Button>
                 </form>
                 {streets.length ? (
                   <div className="min-w-0 max-w-full overflow-auto">
@@ -957,7 +961,7 @@ export default function CustomerAccounts({
                   <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <label className="sv-label">
                       {field}
-                      <input
+                      <Input
                         className="sv-field"
                         name="name"
                         maxLength={200}
@@ -967,7 +971,7 @@ export default function CustomerAccounts({
                     {priced && (
                       <label className="sv-label">
                         Monthly amount (INR)
-                        <input
+                        <Input
                           className="sv-field"
                           name="amount"
                           type="number"
@@ -978,12 +982,12 @@ export default function CustomerAccounts({
                       </label>
                     )}
                   </div>
-                  <button
+                  <Button
                     className="sv-button bg-sv-primary text-white"
                     disabled={busy}
                   >
                     Add {kind}
-                  </button>
+                  </Button>
                 </form>
                 {kind === "plan" && <p className="my-2 text-sm">Changing a plan amount applies to future selections; existing customer rents stay unchanged.</p>}
                 {kind === "channel" && <p className="my-2 text-sm">Changing a channel amount updates assigned customers’ future charges.</p>}
@@ -1004,31 +1008,31 @@ export default function CustomerAccounts({
                         {items.map((item) => (
                           <tr key={item.name}>
                             <td className="sv-td">{pricedEdit?.original === item.name && priced ? (
-                              <input className="sv-field" aria-label={field} maxLength={200} value={pricedEdit.name} disabled={busy} onChange={(event) => setPricedEdit({ ...pricedEdit, name: event.target.value })} />
+                              <Input className="sv-field" aria-label={field} maxLength={200} value={pricedEdit.name} disabled={busy} onChange={(event) => setPricedEdit({ ...pricedEdit, name: event.target.value })} />
                             ) : agentEdit?.original === item.name && !priced ? (
-                              <input className="sv-field" aria-label="Collection agent name" maxLength={200} required value={agentEdit.name} disabled={busy} onChange={(event) => setAgentEdit({ ...agentEdit, name: event.target.value })} />
+                              <Input className="sv-field" aria-label="Collection agent name" maxLength={200} required value={agentEdit.name} disabled={busy} onChange={(event) => setAgentEdit({ ...agentEdit, name: event.target.value })} />
                             ) : item.name}</td>
                             {priced && (
                               <td className="sv-td">
-                                {pricedEdit?.original === item.name ? <input className="sv-field" aria-label="Monthly amount (INR)" type="number" min="0" max="9999999999" step="0.01" value={pricedEdit.amount} disabled={busy} onChange={(event) => setPricedEdit({ ...pricedEdit, amount: event.target.value })} /> : currency.format(item.amount)}
+                                {pricedEdit?.original === item.name ? <Input className="sv-field" aria-label="Monthly amount (INR)" type="number" min="0" max="9999999999" step="0.01" value={pricedEdit.amount} disabled={busy} onChange={(event) => setPricedEdit({ ...pricedEdit, amount: event.target.value })} /> : currency.format(item.amount)}
                               </td>
                             )}
                             {priced && <td className="sv-td">{pricedEdit?.original === item.name ? (
                               <div className="flex gap-2">
-                                <button type="button" className="sv-button bg-sv-primary text-white" disabled={busy || !pricedEdit.name.trim() || pricedEdit.amount === "" || !Number.isFinite(Number(pricedEdit.amount)) || Number(pricedEdit.amount) < 0} onClick={() => void save({ action: "edit-priced-master", kind, oldName: pricedEdit.original, name: pricedEdit.name, amount: Number(pricedEdit.amount) }, () => setPricedEdit(null))}>Save</button>
-                                <button type="button" className="sv-button border border-sv-border" disabled={busy} onClick={() => setPricedEdit(null)}>Cancel</button>
+                                <Button type="button" className="sv-button bg-sv-primary text-white" disabled={busy || !pricedEdit.name.trim() || pricedEdit.amount === "" || !Number.isFinite(Number(pricedEdit.amount)) || Number(pricedEdit.amount) < 0} onClick={() => void save({ action: "edit-priced-master", kind, oldName: pricedEdit.original, name: pricedEdit.name, amount: Number(pricedEdit.amount) }, () => setPricedEdit(null))}>Save</Button>
+                                <Button type="button" className="sv-button border border-sv-border" disabled={busy} onClick={() => setPricedEdit(null)}>Cancel</Button>
                               </div>
                             ) : <div className="flex gap-2">
-                              <button type="button" className="sv-button border border-sv-border" disabled={busy} aria-label={"Edit " + item.name} onClick={() => { setError(""); setPricedEdit({ original: item.name, name: item.name, amount: String(item.amount) }); }}>Edit</button>
-                              <button type="button" className="sv-button bg-sv-red text-white" disabled={busy} aria-label={"Delete " + item.name} onClick={() => { if (confirm("Delete " + item.name + "? Items assigned to customers cannot be deleted.")) void save({ action: "delete-priced-master", kind, oldName: item.name }); }}>Delete</button>
+                              <Button type="button" className="sv-button border border-sv-border" disabled={busy} aria-label={"Edit " + item.name} onClick={() => { setError(""); setPricedEdit({ original: item.name, name: item.name, amount: String(item.amount) }); }}>Edit</Button>
+                              <Button type="button" className="sv-button bg-sv-red text-white" disabled={busy} aria-label={"Delete " + item.name} onClick={() => { if (confirm("Delete " + item.name + "? Items assigned to customers cannot be deleted.")) void save({ action: "delete-priced-master", kind, oldName: item.name }); }}>Delete</Button>
                             </div>}</td>}
                             {!priced && <td className="sv-td">
                               {agentEdit?.original === item.name ? (
                                 <div className="flex gap-2">
-                                  <button type="button" className="sv-button bg-sv-primary text-white" disabled={busy || !agentEdit.name.trim()} onClick={() => void save({ action: "rename-agent", oldName: agentEdit.original, newName: agentEdit.name }, () => setAgentEdit(null))}>Save</button>
-                                  <button type="button" className="sv-button border border-sv-border" disabled={busy} onClick={() => setAgentEdit(null)}>Cancel</button>
+                                  <Button type="button" className="sv-button bg-sv-primary text-white" disabled={busy || !agentEdit.name.trim()} onClick={() => void save({ action: "rename-agent", oldName: agentEdit.original, newName: agentEdit.name }, () => setAgentEdit(null))}>Save</Button>
+                                  <Button type="button" className="sv-button border border-sv-border" disabled={busy} onClick={() => setAgentEdit(null)}>Cancel</Button>
                                 </div>
-                              ) : <button type="button" className="sv-button border border-sv-border" disabled={busy} aria-label={"Edit collection agent " + item.name} onClick={() => { setError(""); setAgentEdit({ original: item.name, name: item.name }); }}>Edit</button>}
+                              ) : <Button type="button" className="sv-button border border-sv-border" disabled={busy} aria-label={"Edit collection agent " + item.name} onClick={() => { setError(""); setAgentEdit({ original: item.name, name: item.name }); }}>Edit</Button>}
                             </td>}
                           </tr>
                         ))}
@@ -1051,10 +1055,10 @@ export default function CustomerAccounts({
         <form className="space-y-4 p-4" onSubmit={(event) => { event.preventDefault(); const amount = Number(payment.amount); if (!Number.isFinite(amount) || amount <= 0 || amount > Number(payment.row.balance) || !/^\d+(\.\d{1,2})?$/.test(payment.amount)) { setError("Enter a valid payment up to the outstanding balance."); return; } void save({ action: "partial-payment", id: payment.row.id, balance: Number(payment.row.balance), amount }, () => setPayment(null)); }}>
           <p className="font-semibold">{payment.row.name} &middot; {payment.row.customer_code}</p>
           <p>Outstanding: <strong>{currency.format(Number(payment.row.balance))}</strong></p>
-          <label className="sv-label">Amount paid<input className="sv-field" type="number" min="0.01" max={payment.row.balance} step="0.01" required value={payment.amount} onChange={(event) => setPayment({ ...payment, amount: event.target.value })} /></label>
+          <label className="sv-label">Amount paid<Input className="sv-field" type="number" min="0.01" max={payment.row.balance} step="0.01" required value={payment.amount} onChange={(event) => setPayment({ ...payment, amount: event.target.value })} /></label>
           <p>Remaining balance: {currency.format(Math.max(0, Number(payment.row.balance) - (Number(payment.amount) || 0)))}</p>
           {error && <p role="alert" className="text-red-600">{error}</p>}
-          <button className="sv-button bg-sv-blue text-white" disabled={busy}>Confirm payment</button>
+          <Button className="sv-button bg-sv-blue text-white" disabled={busy}>Confirm payment</Button>
         </form>
       </Popup>}
       {mobileDetails && (() => {
@@ -1066,7 +1070,7 @@ export default function CustomerAccounts({
             <div className="flex items-center gap-3 pr-8">
               <span className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-[#4caf50] bg-[#ff9800] text-xl font-bold text-white">{Array.from(row.name)[0]}</span>
               <div className="min-w-0 flex-1"><h3 className="break-words text-base font-bold leading-tight">{row.name}</h3><p className="mt-1 text-xs tracking-wide text-gray-500"><span aria-label={row.is_active ? "Active" : "Inactive"} className={`mr-1 inline-block size-3 rounded-full ${row.is_active ? "bg-green-500" : "bg-gray-400"}`} /> ID : {row.customer_code}</p></div>
-              <button type="button" className="grid size-10 shrink-0 place-items-center rounded-full bg-[#a82360] text-xl text-white shadow" aria-label="Edit customer" onClick={() => { setMobileDetails(null); setError(""); setEditor({ id: row.id, form, expectedBalance: Number(row.balance) }); }}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 16l-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4" /></svg></button>
+              <Button type="button" className="grid size-10 shrink-0 place-items-center rounded-full bg-[#a82360] text-xl text-white shadow" aria-label="Edit customer" onClick={() => { setMobileDetails(null); setError(""); setEditor({ id: row.id, form, expectedBalance: Number(row.balance) }); }}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 16l-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4" /></svg></Button>
             </div>
             <p className="mt-2 break-words text-sm leading-snug text-gray-500">{[form.door, form.street, row.area, form.city].filter(Boolean).join(", ") || "No address"}</p>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-y border-gray-200 py-3"><span className="mr-auto break-all text-sm">{row.phone || "Not available"}</span>{/^[1-9]\d{10,14}$/.test(row.phone) && <>
@@ -1076,12 +1080,12 @@ export default function CustomerAccounts({
             </>}</div>
             <details open className="mt-2 overflow-hidden rounded-md border border-gray-200 bg-white shadow-sm">
               <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-3 text-sm font-medium"><span className="grid size-9 place-items-center rounded-full bg-[#566cff] text-white"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="m8 2 4 4 4-4M10 10l5 3-5 3z"/></svg></span><span className="flex-1 text-center">Subscription Details</span><span className="text-[#566cff]" aria-hidden="true">&#8963;</span></summary>
-              <div className="mx-1 rounded bg-[#4053b5] px-3 py-3 text-center text-sm font-semibold text-white">VC Number : <span className="break-all">{form.vc || "Not available"}</span>{form.vc && <button type="button" className="ml-2" aria-label="Copy VC number" onClick={() => { void navigator.clipboard.writeText(form.vc).then(() => toast.success("VC number copied."), () => toast.error("Could not copy VC number.")); }}><svg aria-hidden="true" className="inline" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="8" y="8" width="11" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg></button>}</div>
+              <div className="mx-1 rounded bg-[#4053b5] px-3 py-3 text-center text-sm font-semibold text-white">VC Number : <span className="break-all">{form.vc || "Not available"}</span>{form.vc && <Button type="button" className="ml-2" aria-label="Copy VC number" onClick={() => { void navigator.clipboard.writeText(form.vc).then(() => toast.success("VC number copied."), () => toast.error("Could not copy VC number.")); }}><svg aria-hidden="true" className="inline" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="8" y="8" width="11" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg></Button>}</div>
               <table className="my-3 w-full text-left text-xs"><thead className="border-y border-gray-300"><tr><th className="px-2 py-1">Subscription</th><th className="px-2 py-1 text-right">Amount</th></tr></thead><tbody><tr><td className="px-2 py-1">{form.plan || "Main package"}</td><td className="px-2 py-1 text-right">{currency.format(Number(row.monthly_rent))}</td></tr>{form.channels.length > 0 && <tr><td className="px-2 py-1">{form.channels.join(", ")}</td><td className="px-2 py-1 text-right">{currency.format(Number(row.channel_fee))}</td></tr>}{Number(row.discount) > 0 && <tr><td className="px-2 py-1">Discount</td><td className="px-2 py-1 text-right">-{currency.format(Number(row.discount))}</td></tr>}<tr className="border-y border-gray-300 font-semibold"><td className="px-2 py-1">Total</td><td className="px-2 py-1 text-right">{currency.format(monthlyRent(row.monthly_rent, row.channel_fee, row.discount))}</td></tr></tbody></table>
             </details>
             <div className="grid grid-cols-2 gap-2 py-4 text-center"><div><strong className="text-[#ff2675]">{currency.format(monthlyRent(row.monthly_rent, row.channel_fee, row.discount))}</strong><p className="mt-1 text-[10px] tracking-wide text-gray-500">Monthly Subscription</p></div><div><strong className="text-red-500">{currency.format(row.balance)}</strong><p className="mt-1 text-[10px] tracking-wide text-gray-500">Outstanding Amount</p></div></div>
-            <div className="flex gap-2"><button type="button" className="min-h-10 flex-1 rounded-full bg-[#4053b5] text-sm font-semibold text-white shadow disabled:opacity-50" disabled={busy || row.balance <= 0} onClick={() => { setMobileDetails(null); setError(""); setPayment({ row, amount: String(row.balance) }); }}>+ Payment</button></div>
-            <details className="mt-3 text-sm"><summary className="cursor-pointer text-gray-500">More actions</summary><div className="mt-2 flex flex-wrap items-center gap-3"><label className="flex items-center gap-2"><input type="checkbox" checked={selected.includes(row.id)} disabled={busy} onChange={(event) => { setSelected(event.target.checked ? [...selected, row.id] : selected.filter((id) => id !== row.id)); }} /> Select for bulk actions</label><button type="button" className="text-red-600 underline" disabled={busy} onClick={() => { if (confirm("Delete " + row.name + " (" + row.customer_code + ") and their bills?")) void save({ action: "delete", id: row.id }, () => setMobileDetails(null)); }}>Delete customer</button></div></details>
+            <div className="flex gap-2"><Button type="button" className="min-h-10 flex-1 rounded-full bg-[#4053b5] text-sm font-semibold text-white shadow disabled:opacity-50" disabled={busy || row.balance <= 0} onClick={() => { setMobileDetails(null); setError(""); setPayment({ row, amount: String(row.balance) }); }}>+ Payment</Button></div>
+            <details className="mt-3 text-sm"><summary className="cursor-pointer text-gray-500">More actions</summary><div className="mt-2 flex flex-wrap items-center gap-3"><label className="flex items-center gap-2"><Input type="checkbox" checked={selected.includes(row.id)} disabled={busy} onChange={(event) => { setSelected(event.target.checked ? [...selected, row.id] : selected.filter((id) => id !== row.id)); }} /> Select for bulk actions</label><Button type="button" className="text-red-600 underline" disabled={busy} onClick={() => { if (confirm("Delete " + row.name + " (" + row.customer_code + ") and their bills?")) void save({ action: "delete", id: row.id }, () => setMobileDetails(null)); }}>Delete customer</Button></div></details>
           </div>
         </Popup>;
       })()}
@@ -1119,7 +1123,7 @@ export default function CustomerAccounts({
             }}
           >
             <div className="grid gap-x-[38px] gap-y-[26px] p-5 sm:grid-cols-2 lg:grid-cols-3 max-md:grid-cols-1 max-md:gap-3 max-md:bg-[#f7f7f7] [&_input]:h-11 [&_select]:h-11">
-              <div className="md:hidden"><span className="block text-sm text-sv-muted">Sort by customer ID</span><button type="button" className="min-h-11 text-[#a82360]" onClick={() => setDraftDescending((value) => !value)}>{draftDescending ? "Descending ↓" : "Ascending ↑"}</button></div>
+              <div className="md:hidden"><span className="block text-sm text-sv-muted">Sort by customer ID</span><Button type="button" className="min-h-11 text-[#a82360]" onClick={() => setDraftDescending((value) => !value)}>{draftDescending ? "Descending ↓" : "Ascending ↑"}</Button></div>
               {filterKeys.map((key) => {
                 const change = (value: string) =>
                   setDraft({ ...draft, [key]: value });
@@ -1128,7 +1132,7 @@ export default function CustomerAccounts({
                   <label className="sv-label" key={key}>
                     {key === "payment_status" ? "Payment status" : columnLabels[key]}
                     {options ? (
-                      <select
+                      <Dropdown
                         className="sv-field"
                         value={draft[key] ?? ""}
                         onChange={(e) => change(e.target.value)}
@@ -1137,9 +1141,9 @@ export default function CustomerAccounts({
                         {options.map((value) => (
                           <option key={value}>{value}</option>
                         ))}
-                      </select>
+                      </Dropdown>
                     ) : (
-                      <input
+                      <Input
                         className="sv-field"
                         type="text"
                         placeholder="Contains…"
@@ -1152,23 +1156,23 @@ export default function CustomerAccounts({
               })}
             </div>
             <div className="sv-footer max-md:flex-nowrap max-md:px-2 max-md:[&_button]:flex-1 [&_button]:min-h-11">
-              <button className="sv-button bg-sv-primary text-white">
+              <Button className="sv-button bg-sv-primary text-white">
                 Apply filters
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 className="sv-button border-sv-border bg-white text-sv-text"
                 onClick={() => setDraft({})}
               >
                 Clear fields
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 className="sv-button border-sv-border bg-white text-sv-text"
                 onClick={() => setDraft(null)}
               >
                 Cancel
-              </button>
+              </Button>
             </div>
           </form>
         </Popup>
@@ -1178,32 +1182,32 @@ export default function CustomerAccounts({
         aria-label="Customer directory controls"
       >
         <div className="flex flex-wrap items-center gap-3 md:hidden">
-          <button type="button" className="sv-button border-sv-border bg-white text-sv-text" aria-pressed={mobileSelect} onClick={() => { setMobileSelect(!mobileSelect); if (!mobileSelect) setMobileTools(true); }}>
+          <Button type="button" className="sv-button border-sv-border bg-white text-sv-text" aria-pressed={mobileSelect} onClick={() => { setMobileSelect(!mobileSelect); if (!mobileSelect) setMobileTools(true); }}>
             {mobileSelect ? "Done selecting" : "Select customers"} ({selected.length})
-          </button>
-          {mobileSelect && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={allMatchingSelected} disabled={busy || (!filtered.length && !selected.length)} ref={(input) => { if (input) input.indeterminate = !allMatchingSelected && selectedMatching > 0; }} onChange={(event) => { setSelected(event.target.checked ? [...new Set([...selected, ...filtered.map((row) => row.id)])] : selected.filter(id => !filtered.some(row => row.id === id))); }} /> Select all matching</label>}
+          </Button>
+          {mobileSelect && <label className="flex min-h-11 items-center gap-2"><Input type="checkbox" checked={allMatchingSelected} disabled={busy || (!filtered.length && !selected.length)} ref={(input) => { if (input) input.indeterminate = !allMatchingSelected && selectedMatching > 0; }} onChange={(event) => { setSelected(event.target.checked ? [...new Set([...selected, ...filtered.map((row) => row.id)])] : selected.filter(id => !filtered.some(row => row.id === id))); }} /> Select all matching</label>}
         </div>
         <div className="grid grid-cols-4 gap-1 md:hidden">
-          <button type="button" className="min-h-11 rounded bg-[#a82360] px-1 text-xs font-semibold text-white" onClick={() => setMobileTools(!mobileTools)} aria-expanded={mobileTools}>Actions</button>
-          <button type="button" className="min-h-11 rounded bg-[#a82360] px-1 text-xs font-semibold text-white" onClick={() => { setDraftDescending(descending); setDraft({ ...filters }); }}>Filters{terms.length > 0 && ` (${terms.length})`}</button>
+          <Button type="button" className="min-h-11 rounded bg-[#a82360] px-1 text-xs font-semibold text-white" onClick={() => setMobileTools(!mobileTools)} aria-expanded={mobileTools}>Actions</Button>
+          <Button type="button" className="min-h-11 rounded bg-[#a82360] px-1 text-xs font-semibold text-white" onClick={() => { setDraftDescending(descending); setDraft({ ...filters }); }}>Filters{terms.length > 0 && ` (${terms.length})`}</Button>
           <details className="relative min-w-0">
             <summary className="flex min-h-11 list-none items-center justify-center rounded border border-sv-border bg-white px-1 text-xs font-semibold">Page {current + 1}/{last + 1} <span aria-hidden="true" className="ml-1">▾</span></summary>
             <div className="absolute right-0 top-full z-30 mt-1 w-52 rounded border border-sv-border bg-white p-3 shadow-lg">
-              <label className="sv-label">Rows per page<select className="sv-field mt-1" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(0); }}>{[50,100,500,1000].map(size => <option key={size} value={size}>{size}</option>)}</select></label>
-              <div className="mt-3 flex items-center justify-between gap-2"><button type="button" className="min-h-11 rounded border border-sv-border px-2 disabled:opacity-50" disabled={!current} onClick={() => setPage(current - 1)} aria-label="Previous page">‹</button><span className="text-xs">{current + 1} of {last + 1}</span><button type="button" className="min-h-11 rounded border border-sv-border px-2 disabled:opacity-50" disabled={current >= last} onClick={() => setPage(current + 1)} aria-label="Next page">›</button></div>
+              <label className="sv-label">Rows per page<Dropdown className="sv-field mt-1" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(0); }}>{[50,100,500,1000].map(size => <option key={size} value={size}>{size}</option>)}</Dropdown></label>
+              <div className="mt-3 flex items-center justify-between gap-2"><Button type="button" className="min-h-11 rounded border border-sv-border px-2 disabled:opacity-50" disabled={!current} onClick={() => setPage(current - 1)} aria-label="Previous page">‹</Button><span className="text-xs">{current + 1} of {last + 1}</span><Button type="button" className="min-h-11 rounded border border-sv-border px-2 disabled:opacity-50" disabled={current >= last} onClick={() => setPage(current + 1)} aria-label="Next page">›</Button></div>
             </div>
           </details>
           <details id="mobile-columns" className="relative min-w-0">
             <summary className="flex min-h-11 list-none items-center justify-center rounded border border-sv-border bg-white px-1 text-xs font-semibold">Columns <span aria-hidden="true" className="ml-1">▾</span></summary>
-            <div className="absolute right-0 top-full z-30 mt-1 max-h-[50dvh] w-56 overflow-auto rounded border border-sv-border bg-white p-3 shadow-lg"><p className="mb-2 text-xs text-sv-muted">Columns apply to the table, export and print.</p><fieldset><legend>Columns to display</legend>{configurableColumns.map(([key,label]) => <label className="flex min-h-9 items-center gap-2" key={key}><input type="checkbox" checked={shown.includes(key)} disabled={shown.length === 1 && shown[0] === key} onChange={(event) => showColumns(event.target.checked ? [...shown,key] : shown.filter(value => value !== key))} />{label}</label>)}</fieldset><button type="button" className="sv-button border-sv-border bg-white text-sv-text text-xs" onClick={() => showColumns(columnKeys)}>Show all columns</button></div>
+            <div className="absolute right-0 top-full z-30 mt-1 max-h-[50dvh] w-56 overflow-auto rounded border border-sv-border bg-white p-3 shadow-lg"><p className="mb-2 text-xs text-sv-muted">Columns apply to the table, export and print.</p><fieldset><legend>Columns to display</legend>{configurableColumns.map(([key,label]) => <label className="flex min-h-9 items-center gap-2" key={key}><Input type="checkbox" checked={shown.includes(key)} disabled={shown.length === 1 && shown[0] === key} onChange={(event) => showColumns(event.target.checked ? [...shown,key] : shown.filter(value => value !== key))} />{label}</label>)}</fieldset><Button type="button" className="sv-button border-sv-border bg-white text-sv-text text-xs" onClick={() => showColumns(columnKeys)}>Show all columns</Button></div>
           </details>
         </div>
         <div className={`flex flex-wrap items-center gap-2 justify-between ${mobileTools ? "" : "max-md:hidden"}`}>
           <div className="flex flex-wrap items-center gap-1">
-            <button type="button" className="sv-button border-sv-border bg-white" aria-pressed={filters.payment_status === "unpaid"} onClick={() => { setFilters({ ...filters, payment_status: filters.payment_status === "unpaid" ? "" : "unpaid" }); setPage(0); }}>Unpaid</button>
-            <button type="button" className="sv-button bg-sv-blue text-white" onClick={exportCustomers} disabled={!filtered.length}>Export Excel</button>
-            <button type="button" className="sv-button bg-sv-green text-white" onClick={printCustomers} disabled={!filtered.length}>Print</button>
-            <button
+            <Button type="button" className="sv-button border-sv-border bg-white" aria-pressed={filters.payment_status === "unpaid"} onClick={() => { setFilters({ ...filters, payment_status: filters.payment_status === "unpaid" ? "" : "unpaid" }); setPage(0); }}>Unpaid</Button>
+            <Button type="button" className="sv-button bg-sv-blue text-white" onClick={exportCustomers} disabled={!filtered.length}>Export Excel</Button>
+            <Button type="button" className="sv-button bg-sv-green text-white" onClick={printCustomers} disabled={!filtered.length}>Print</Button>
+            <Button
               className="sv-button bg-sv-orange text-white"
               disabled={busy}
               onClick={() => {
@@ -1213,10 +1217,10 @@ export default function CustomerAccounts({
               aria-label="Add customer"
             >
               <span aria-hidden="true">+</span> Customer
-            </button>
+            </Button>
             <label className="sv-button bg-sv-blue text-white relative overflow-hidden focus-within:outline-2 [&_input]:absolute [&_input]:inset-0 [&_input]:size-full [&_input]:cursor-pointer [&_input]:opacity-0">
               <span aria-hidden="true">&uarr;</span> Import Excel
-              <input
+              <Input
                 className="max-w-full"
                 type="file"
                 accept=".xlsx"
@@ -1245,15 +1249,15 @@ export default function CustomerAccounts({
             role="group"
             aria-label="Selected customer actions"
           >
-            <button
+            <Button
               className="sv-button bg-sv-blue text-white"
               disabled={busy || !payable.length}
               onClick={recordSelectedPayments}
             >
               <span aria-hidden="true">&#10003;</span> Bulk Payment (
               {payable.length})
-            </button>
-            <button
+            </Button>
+            <Button
               className="sv-button bg-sv-purple text-white"
               disabled={busy || !chosen.length}
               onClick={() => {
@@ -1265,20 +1269,20 @@ export default function CustomerAccounts({
               }}
             >
               <span aria-hidden="true">&#9993;</span> WhatsApp ({chosen.length})
-            </button>
+            </Button>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1 max-md:hidden">
-          <button
+          <Button
             className="sv-button bg-sv-primary text-white max-md:hidden"
             onClick={() => { setDraftDescending(descending); setDraft({ ...filters }); }}
           >
             <span aria-hidden="true">&#9662;</span> Filters
             {terms.length > 0 && " (" + terms.length + ")"}
-          </button>
+          </Button>
           {terms.length > 0 && (
-            <button
+            <Button
               className="cursor-pointer text-sv-primary underline underline-offset-2"
               onClick={() => {
                 setFilters({});
@@ -1286,12 +1290,12 @@ export default function CustomerAccounts({
               }}
             >
               Clear filters
-            </button>
+            </Button>
           )}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2 text-xs [&_label]:flex [&_label]:items-center [&_label]:gap-1 [&_select]:h-7 [&_select]:w-auto [&_button]:rounded-sv [&_button]:border [&_button]:border-sv-border [&_button]:bg-white [&_button]:px-2 [&_button]:py-1">
             <label className="sv-label">
               Rows
-              <select
+              <Dropdown
                 className="sv-field"
                 aria-label="Rows per page"
                 value={pageSize}
@@ -1305,24 +1309,24 @@ export default function CustomerAccounts({
                     {size}
                   </option>
                 ))}
-              </select>
+              </Dropdown>
             </label>
-            <button
+            <Button
               disabled={!current}
               onClick={() => setPage(current - 1)}
               aria-label="Previous page"
             >
               Prev
-            </button>
+            </Button>
             <span>
               Page {current + 1} of {last + 1}
             </span>
-            <button
+            <Button
               disabled={current >= last}
               onClick={() => setPage(current + 1)}
             >
               Next
-            </button>
+            </Button>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -1334,7 +1338,7 @@ export default function CustomerAccounts({
                 <legend>Columns to display</legend>
                 {configurableColumns.map(([key, label]) => (
                   <label className="sv-label" key={key}>
-                    <input
+                    <Input
                       className="size-3.5 shrink-0 accent-sv-primary"
                       type="checkbox"
                       checked={shown.includes(key)}
@@ -1351,13 +1355,13 @@ export default function CustomerAccounts({
                   </label>
                 ))}
               </fieldset>
-              <button
+              <Button
                 type="button"
                 className="sv-button border-sv-border bg-white text-sv-text text-xs"
                 onClick={() => showColumns(columnKeys)}
               >
                 Show all columns
-              </button>
+              </Button>
             </div>
           </details>
           <div className="flex w-full items-center sm:ml-auto sm:w-[300px]">
@@ -1377,7 +1381,7 @@ export default function CustomerAccounts({
                 <path d="m15 15 6 6" />
               </svg>
             </span>
-            <input
+            <SearchBox
               className="sv-field h-9 rounded-l-none"
               aria-label="Search all customers"
               placeholder="Search customers"
@@ -1396,12 +1400,12 @@ export default function CustomerAccounts({
           {visible.map((row) => {
             const form = accountForm(row);
             return <div key={row.id} className="flex items-stretch gap-2 rounded-md bg-[#505b6c] text-white shadow-sm">
-              {mobileSelect && <label className="flex items-center pl-3"><input type="checkbox" className="size-5" aria-label={"Select " + row.customer_code} disabled={busy} checked={selected.includes(row.id)} onChange={(event) => { setSelected(event.target.checked ? [...selected, row.id] : selected.filter(id => id !== row.id)); }} /></label>}
-              <button type="button" className="block min-h-24 min-w-0 flex-1 p-3 text-left" onClick={() => { const menu = document.getElementById("mobile-columns") as HTMLDetailsElement | null; if (menu) menu.open = false; setMobileDetails(row.id); }}>
+              {mobileSelect && <label className="flex items-center pl-3"><Input type="checkbox" className="size-5" aria-label={"Select " + row.customer_code} disabled={busy} checked={selected.includes(row.id)} onChange={(event) => { setSelected(event.target.checked ? [...selected, row.id] : selected.filter(id => id !== row.id)); }} /></label>}
+              <Button type="button" className="block min-h-24 min-w-0 flex-1 p-3 text-left" onClick={() => { const menu = document.getElementById("mobile-columns") as HTMLDetailsElement | null; if (menu) menu.open = false; setMobileDetails(row.id); }}>
               <span className="flex items-start gap-2"><span aria-label={row.is_active ? "Active" : "Inactive"} className={`mt-1.5 size-3 shrink-0 rounded-full ${row.is_active ? "bg-[#4caf50]" : "bg-gray-400"}`} /><strong className="break-words text-lg leading-tight">{row.name}</strong></span>
               <span className="mt-2 flex justify-between gap-2"><span>ID : {row.customer_code}</span><strong className="text-[#ffeb3b]">{currency.format(row.balance)}</strong></span>
               <span className="mt-1 block break-words text-right text-sm text-gray-100">{[form.door, form.street, row.area, form.city].filter(Boolean).join(", ")}</span>
-              </button></div>;
+              </Button></div>;
           })}
         </div>
         <div className="min-w-0 max-w-full max-h-[max(40dvh,calc(100dvh-239px))] overflow-auto max-md:hidden">
@@ -1410,7 +1414,7 @@ export default function CustomerAccounts({
               <tr>
                 <th className="sv-th" scope="col">
                   <label className="inline-flex items-center justify-center gap-2">
-                    <input type="checkbox" className="size-4 accent-sv-primary" aria-label="Select all matching customers; uncheck to clear selection" ref={(input) => { if (input) input.indeterminate = !allMatchingSelected && selected.length > 0; }} checked={allMatchingSelected} disabled={busy || (!filtered.length && !selected.length)} onChange={(event) => { setSelected(event.target.checked && filtered.length ? [...new Set([...selected, ...filtered.map((row) => row.id)])] : []); }} />
+                    <Input type="checkbox" className="size-4 accent-sv-primary" aria-label="Select all matching customers; uncheck to clear selection" ref={(input) => { if (input) input.indeterminate = !allMatchingSelected && selected.length > 0; }} checked={allMatchingSelected} disabled={busy || (!filtered.length && !selected.length)} onChange={(event) => { setSelected(event.target.checked && filtered.length ? [...new Set([...selected, ...filtered.map((row) => row.id)])] : []); }} />
                     Select
                   </label>
                 </th>
@@ -1424,7 +1428,7 @@ export default function CustomerAccounts({
                         scope="col"
                         aria-sort={descending ? "descending" : "ascending"}
                       >
-                        <button
+                        <Button
                           type="button"
                           className="inline-flex items-center gap-1 uppercase"
                           aria-label={
@@ -1440,7 +1444,7 @@ export default function CustomerAccounts({
                           <span aria-hidden="true">
                             {descending ? "\u2193" : "\u2191"}
                           </span>
-                        </button>
+                        </Button>
                       </th>
                     ) : (
                       <th className="sv-th" key={key} scope="col">
@@ -1462,7 +1466,7 @@ export default function CustomerAccounts({
                 return (
                   <tr key={row.id}>
                     <td className="sv-td">
-                      <input
+                      <Input
                         className="size-3.5 shrink-0 accent-sv-primary"
                         type="checkbox"
                         aria-label={"Select " + row.customer_code}
@@ -1516,7 +1520,7 @@ export default function CustomerAccounts({
                     )}
                     {shown.includes("actions") && <td className="sv-td sticky right-0 bg-inherit text-center">
                       <div className="flex justify-center gap-1 [&_button]:grid [&_button]:h-6 [&_button]:w-7 [&_button]:place-items-center [&_button]:rounded-sv [&_button]:text-white [&_button:first-child]:bg-sv-yellow [&_button:nth-child(2)]:bg-sv-blue [&_button:last-child]:bg-sv-red [&_svg]:size-4">
-                        <button
+                        <Button
                           type="button"
                           title="Edit customer"
                           aria-label={"Edit customer " + row.customer_code}
@@ -1539,8 +1543,8 @@ export default function CustomerAccounts({
                           >
                             <path d="M4 16l-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4" />
                           </svg>
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
                           title="Payment"
                           aria-label={"Payment " + row.customer_code}
@@ -1560,8 +1564,8 @@ export default function CustomerAccounts({
                           >
                             <path d="M3 12l6 6L21 6" />
                           </svg>
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
                           title="Delete customer"
                           aria-label={"Delete customer " + row.customer_code}
@@ -1594,7 +1598,7 @@ export default function CustomerAccounts({
                           >
                             <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />
                           </svg>
-                        </button>
+                        </Button>
                       </div>
                     </td>}
                   </tr>
@@ -1607,7 +1611,7 @@ export default function CustomerAccounts({
         <p className="border border-sv-grid-border bg-white px-3 py-2.5 max-md:hidden">
           Total customers: <strong>{filtered.length}</strong>
         </p>
-        <button type="button" aria-label="Add customer" disabled={busy} className="fixed bottom-[82px] right-4 z-20 grid size-14 place-items-center rounded-full bg-[#ff2675] text-3xl text-white shadow-lg md:hidden" onClick={() => { setError(""); setEditor({ form: blankForm() }); }}>+</button>
+        <Button type="button" aria-label="Add customer" disabled={busy} className="fixed bottom-[82px] right-4 z-20 grid size-14 place-items-center rounded-full bg-[#ff2675] text-3xl text-white shadow-lg md:hidden" onClick={() => { setError(""); setEditor({ form: blankForm() }); }}>+</Button>
         <div className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-2 bg-gradient-to-r from-[#ed1460] to-[#6335a7] pb-[env(safe-area-inset-bottom)] text-center text-white shadow-lg md:hidden"><div className="p-2"><strong className="block text-lg">{filtered.length}</strong><span className="text-xs">Customers</span></div><div className="border-l border-white/30 p-2"><strong className="block text-lg">{currency.format(filtered.reduce((sum, row) => sum + Number(row.balance), 0))}</strong><span className="text-xs">Outstanding</span></div></div>
       </section>
 

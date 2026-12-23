@@ -1,4 +1,5 @@
 "use client";
+import Button from '@/src/components/common/Button';
 import toast from "react-hot-toast";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -156,8 +157,8 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
             <small>CUSTOMER MANAGER</small>
           </span>
         </Link>
-        <button type="button" className="hidden size-11 place-items-center text-2xl md:grid" aria-controls="main-nav" aria-expanded={!navCollapsed} aria-label={navCollapsed ? "Expand navigation" : "Collapse navigation"} onClick={() => setNavCollapsed(!navCollapsed)}>&#9776;</button>
-        <button
+        <Button type="button" className="hidden size-11 place-items-center text-2xl md:grid" aria-controls="main-nav" aria-expanded={!navCollapsed} aria-label={navCollapsed ? "Expand navigation" : "Collapse navigation"} onClick={() => setNavCollapsed(!navCollapsed)}>&#9776;</Button>
+        <Button
           type="button"
           ref={menuButton}
           className="ml-2 grid size-11 place-items-center text-2xl md:hidden"
@@ -167,7 +168,7 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
           onClick={() => setMenuOpen(!menuOpen)}
         >
           &#9776;
-        </button>
+        </Button>
         <span className="text-[21px] font-semibold md:hidden">{panel === "accounts" ? "Customers" : titles[panel]}</span>
         <Link
           href="/accounts"
@@ -193,7 +194,7 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
               ? "Fast2SMS configured"
               : "WhatsApp needs attention"}
         </Link>
-        {panel === "accounts" && <button type="button" className="ml-auto grid size-11 place-items-center text-white md:hidden" aria-label={refreshingCustomers ? "Refreshing customers" : "Refresh customers"} title="Refresh customers" disabled={refreshingCustomers} onClick={() => void refreshCustomers()}><svg className={refreshingCustomers ? "motion-safe:animate-spin" : undefined} aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 11.8-2L20 12M4 12l2.7 5a7 7 0 0 0 11.8-2"/></svg></button>}
+        {panel === "accounts" && <Button type="button" className="ml-auto grid size-11 place-items-center text-white md:hidden" aria-label={refreshingCustomers ? "Refreshing customers" : "Refresh customers"} title="Refresh customers" disabled={refreshingCustomers} onClick={() => void refreshCustomers()}><svg className={refreshingCustomers ? "motion-safe:animate-spin" : undefined} aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 11.8-2L20 12M4 12l2.7 5a7 7 0 0 0 11.8-2"/></svg></Button>}
         <span
           className="hidden border-l border-white/30 pl-4 lg:block"
           title="Secure account"
@@ -201,7 +202,7 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
           Operator workspace
         </span>
       </header>
-      {menuOpen && <button type="button" aria-label="Close navigation" className="fixed inset-0 z-40 bg-black/50 md:hidden" onClick={() => { setMenuOpen(false); menuButton.current?.focus(); }} />}
+      {menuOpen && <Button type="button" aria-label="Close navigation" className="fixed inset-0 z-40 bg-black/50 md:hidden" onClick={() => { setMenuOpen(false); menuButton.current?.focus(); }} />}
       <aside
         id="main-nav"
         ref={menu}
@@ -244,7 +245,7 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
             >
               <b>We couldn’t complete that.</b>
               <p>{error || query.error?.message}</p>
-              <button
+              <Button
                 className="sv-button border-sv-border bg-white text-sv-text"
                 onClick={() => {
                   setError("");
@@ -252,7 +253,7 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
                 }}
               >
                 Try again
-              </button>
+              </Button>
             </div>
           )}
           {!campaignId && panel !== "unpaid" && query.isLoading && (
@@ -328,7 +329,7 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-sv-grid-border bg-white p-2">
                 <span>Page {page + 1}</span>
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
+                  <Button
                     className="sv-button border-sv-border bg-white text-sv-text"
                     disabled={!page}
                     onClick={() => {
@@ -336,8 +337,8 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
                     }}
                   >
                     Previous
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     className="sv-button border-sv-border bg-white text-sv-text"
                     disabled={rows.length < 50}
                     onClick={() => {
@@ -345,7 +346,7 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
                     }}
                   >
                     Next
-                  </button>
+                  </Button>
                 </div>
               </div>
             </section>
@@ -378,13 +379,13 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
                     {!!connection.data?.missing.length&&<p>Missing or invalid settings — {connection.data.missing.join(', ')}</p>}
                     {connection.data?.templates.map(t=><details className="mt-3 rounded-lg border border-[#eee6e9] bg-[#fcfafb] px-3 py-2 text-sm" key={t.id}><summary className="cursor-pointer font-semibold text-[#55505a]">{t.label} · {t.id}</summary><p className="mt-3 whitespace-pre-wrap leading-6 text-sv-muted">{t.body}</p></details>)}
                   </div></div>
-                  <button
+                  <Button
                     className="sv-button mt-5 min-h-10 rounded-lg border-[#e5dbe0] bg-white px-4 text-sv-text"
                     disabled={connection.isFetching}
                     onClick={() => connection.refetch()}
                   >
                     {connection.isFetching ? "Checking…" : "Check again"}
-                  </button>
+                  </Button>
                 </section>
                 <section className="rounded-2xl border border-[#eadfe3] bg-white p-5 shadow-[0_8px_30px_rgba(64,33,47,0.04)] sm:p-6">
                   <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#f5f0e9] text-xs font-bold text-[#947455]">
@@ -396,7 +397,7 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
                       Manage access to your workspace.
                     </p>
                   </div></div>
-                  <button
+                  <Button
                     className="sv-button mt-5 min-h-10 rounded-lg border-[#e5dbe0] bg-white px-4 text-sv-text"
                     disabled={busy}
                     onClick={() =>
@@ -409,7 +410,7 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
                     }
                   >
                     Sign out
-                  </button>
+                  </Button>
                 </section>
               </div>
             </div>

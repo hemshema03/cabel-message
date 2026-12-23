@@ -1,4 +1,6 @@
 "use client";
+import Button from '@/src/components/common/Button';
+import Dropdown from '@/src/components/common/Dropdown';
 import { useState } from "react";
 import {useFetchCollectionAgents,useFetchAnnouncementRecipients} from '@/src/queries/customerQueries';
 import type {Recipient} from '@/src/types/customerTypes';
@@ -20,7 +22,7 @@ export default function AgentMessaging({ ready }: { ready: boolean }) {
           <label className="sv-label w-full sm:max-w-md">
             <span>Choose customers</span>
             
-            <select className="sv-field"
+            <Dropdown className="sv-field"
               disabled={busy || agents.isLoading}
               value={agent}
               onChange={(e) => {
@@ -37,9 +39,9 @@ export default function AgentMessaging({ ready }: { ready: boolean }) {
                   {a}
                 </option>
               ))}
-            </select>
+            </Dropdown>
           </label>
-          <button
+          <Button
             className="sv-button bg-sv-primary text-white"
             disabled={busy}
             onClick={async () => {
@@ -57,14 +59,14 @@ export default function AgentMessaging({ ready }: { ready: boolean }) {
             }}
           >
             {busy ? "Loading customers…" : "Choose recipients & template"}
-          </button>
+          </Button>
         </div>
         {agents.error && (
           <p className="border-l-4 border-sv-red bg-red-50 px-3 py-2 text-red-900" role="alert">
             Could not load agents.{" "}
-            <button className="cursor-pointer text-sv-primary underline underline-offset-2" onClick={() => agents.refetch()}>
+            <Button className="cursor-pointer text-sv-primary underline underline-offset-2" onClick={() => agents.refetch()}>
               Try again
-            </button>
+            </Button>
           </p>
         )}
         {agents.data?.length === 0 && (

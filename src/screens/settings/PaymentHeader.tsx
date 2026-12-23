@@ -1,4 +1,6 @@
 'use client';
+import Button from '@/src/components/common/Button';
+import Input from '@/src/components/common/Input';
 import Image from 'next/image';
 import {useState} from 'react';
 import {useFetchPaymentHeader,useSavePaymentHeader} from '@/src/queries/settingsQueries';
@@ -19,13 +21,13 @@ export default function PaymentHeader({editable=false}:{editable?:boolean}){
   {header.error&&<p role="alert">{header.error.message}</p>}
   {header.data&&<Image unoptimized src={header.data.url} width={360} height={240} className="h-auto w-full rounded-lg" alt="WhatsApp payment request header"/>}
   </div><div className="space-y-3"><div><p className="font-semibold text-[#444b55]">Default banner</p><p className="mt-1 text-xs leading-5 text-sv-muted">JPG or PNG, up to 3 MB. Changes apply to new campaigns.</p></div>
-   <input className="block max-w-full text-xs text-sv-muted file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-[#f6edf1] file:px-3 file:py-2 file:font-semibold file:text-sv-primary" key={upload.data?.url} aria-label="New payment request image" type="file" accept="image/jpeg,image/png" disabled={upload.isPending} onChange={event=>{
+   <Input className="block max-w-full text-xs text-sv-muted file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-[#f6edf1] file:px-3 file:py-2 file:font-semibold file:text-sv-primary" key={upload.data?.url} aria-label="New payment request image" type="file" accept="image/jpeg,image/png" disabled={upload.isPending} onChange={event=>{
     setFile(event.target.files?.[0]);
     upload.reset();
    }}/>
-   <button type="button" className="sv-button min-h-10 rounded-lg border-[#decbd3] bg-white px-4 text-sv-primary" disabled={!file||upload.isPending||file.size>3145728} onClick={()=>file&&upload.mutate(file)}>
+   <Button type="button" className="sv-button min-h-10 rounded-lg border-[#decbd3] bg-white px-4 text-sv-primary" disabled={!file||upload.isPending||file.size>3145728} onClick={()=>file&&upload.mutate(file)}>
     {upload.isPending?'Saving…':'Save default image'}
-   </button>
+   </Button>
    {file&&file.size>3145728&&<p role="alert">Image exceeds 3 MB.</p>}
    {upload.error&&<p role="alert">{upload.error.message}</p>}
    {upload.isSuccess&&<p role="status">Default image saved in Supabase.</p>}

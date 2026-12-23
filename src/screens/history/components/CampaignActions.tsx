@@ -1,4 +1,5 @@
 "use client";
+import Button from '@/src/components/common/Button';
 import toast from "react-hot-toast";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -68,30 +69,30 @@ export default function CampaignActions({
     <div>
       <div className="flex flex-wrap items-center gap-2">
         {["QUEUED", "RUNNING"].includes(status) && (
-          <button
+          <Button
             className="sv-button border-sv-border bg-white text-sv-text text-xs"
             disabled={busy}
             onClick={resume}
           >
             Resume queue
-          </button>
+          </Button>
         )}
         {canStopCampaign(status) && (
-          <button
+          <Button
             className="sv-button border-sv-border bg-white text-sv-text text-xs"
             disabled={busy}
             onClick={() => act(false)}
           >
             Stop queued messages
-          </button>
+          </Button>
         )}
-        <button
+        <Button
           className="cursor-pointer text-sv-primary underline underline-offset-2"
           disabled={busy}
           onClick={() => act(true)}
         >
           Delete history
-        </button>
+        </Button>
       </div>
       {error && (
         <p className="border-l-4 border-sv-red bg-red-50 px-3 py-2 text-red-900" role="alert">
