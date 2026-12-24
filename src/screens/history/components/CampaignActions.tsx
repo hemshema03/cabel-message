@@ -1,4 +1,5 @@
 "use client";
+import { HistoryIcon } from './HistoryUI';
 import Button from '@/src/components/common/Button';
 import toast from "react-hot-toast";
 import { useState } from "react";
@@ -87,11 +88,13 @@ export default function CampaignActions({
           </Button>
         )}
         <Button
-          className="cursor-pointer text-sv-primary underline underline-offset-2"
+          className={detail ? "history-button" : "history-button history-button-icon"}
+          aria-label="Delete history"
+          title="Delete history"
           disabled={busy}
           onClick={() => act(true)}
         >
-          Delete history
+          <HistoryIcon name="trash" />{detail && "Delete history"}
         </Button>
       </div>
       {error && (

@@ -3,10 +3,11 @@ import Button from '@/src/components/common/Button';
 import Dropdown from '@/src/components/common/Dropdown';
 import SearchBox from '@/src/components/common/SearchBox';
 import { useState } from "react";
-import Link from "next/link";
+
 import {useFetchCampaignDetails} from '@/src/queries/campaignQueries';
 import toast from "react-hot-toast";
 import CampaignActions from "@/src/screens/history/components/CampaignActions";
+import { HistoryIcon, StatusBadge } from "@/src/screens/history/components/HistoryUI";
 import { filterDeliveries, notSentDeliveries, orderDeliveries } from "@/lib/message-history";
 export default function CampaignDetails({ id }: { id: string }) {
   const [search, setSearch] = useState("");
@@ -58,234 +59,34 @@ export default function CampaignDetails({ id }: { id: string }) {
         rows.filter((row) => row.status === state).length,
       ]),
   );
+  const sentCount = rows.length - notSent.length;
   return (
-    <section className="sv-panel space-y-5 p-4 sm:p-6">
-      <Link className="inline-flex min-h-9 items-center text-sm font-semibold text-sv-primary hover:underline" href="/history">
-        ← Back to message history
-      </Link>
-      {query.isLoading ? (
-        <p role="status">Loading recipients…</p>
-      ) : query.error ? (
-        <div role="alert">
-          <p>{query.error.message}</p>
-          <Button className="sv-button border-sv-border bg-white text-sv-text" onClick={() => query.refetch()}>
-            Try again
-          </Button>
+    <section className="history-ui space-y-5">
+      {query.isLoading ? <p role="status">Loading recipients…</p> : query.error ? <div role="alert"><p>{query.error.message}</p><Button className="history-button" onClick={() => query.refetch()}>Try again</Button></div> : query.data && <>
+        <div className="history-card history-card-pad">
+          <div className="history-summary-top"><div className="min-w-0"><div className="history-summary-title"><h2>{query.data.campaign.title}</h2><StatusBadge status={query.data.campaign.status} /></div><p className="history-meta mt-3"><HistoryIcon name="calendar" />{new Date(query.data.campaign.created_at).toLocaleString("en-IN")}</p></div><CampaignActions id={id} title={query.data.campaign.title} status={query.data.campaign.status} detail /></div>
+          <div className="history-summary-bottom"><div className="history-stats"><div className="history-stat"><HistoryIcon name="users" /><strong>{rows.length}</strong> recipients</div><div className="history-stat"><HistoryIcon name="send" /><strong>{sentCount}</strong> sent</div><span className="history-meta"><HistoryIcon name="refresh" />Updates every 10 seconds</span></div><div className="history-export"><span className="history-muted text-sm">Export includes all unsent recipients,<br className="hidden sm:block" /> regardless of filters.</span><Button type="button" className="history-button history-button-solid" disabled={exporting || !notSent.length} loading={exporting} onClick={() => void exportNotSent()}><HistoryIcon name="download" />{exporting ? "Preparing Excel…" : `Export not sent (${notSent.length})`}</Button></div></div>
         </div>
-      ) : (
-        query.data && (
-          <>
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-sv-grid-border pb-5">
-              <div className="min-w-0 space-y-1">
-                <h2 className="break-words text-xl font-semibold text-sv-text sm:text-2xl">{query.data.campaign.title}</h2>
-                <p className="text-sm text-sv-muted">
-                  {new Date(query.data.campaign.created_at).toLocaleString(
-                    "en-IN",
-                  )}{" "}
-                  · {query.data.campaign.status.toLowerCase()}
-                </p>
-              </div>
-              <CampaignActions
-                id={id}
-                title={query.data.campaign.title}
-                status={query.data.campaign.status}
-                detail
-              />
+        <div className="history-card">
+          <div className="history-card-pad"><div className="history-card-heading"><h3>Recipients</h3><span className="history-muted text-sm">{filtered.length} of {rows.length} matching</span></div>
+            <div className="history-filters">
+              <label className="history-filter-label">Search<div className="history-search"><HistoryIcon name="search" /><SearchBox className="history-field" aria-label="Search recipients" placeholder="Search name, phone, STB / User ID or message" value={search} onChange={e => {setSearch(e.target.value);setPage(0);}} /></div></label>
+              <label className="history-filter-label">Status<Dropdown className="history-field" value={status} onChange={e => {setStatus(e.target.value);setPage(0);}}><option value="">All statuses</option>{Object.keys(counts).map(state => <option key={state} value={state}>{state.replaceAll('_', ' ').toLowerCase()}</option>)}</Dropdown></label>
+              <label className="history-filter-label">Area<Dropdown className="history-field" value={area} onChange={e => {setArea(e.target.value);setPage(0);}}><option value="">All areas</option>{[...new Set(rows.map(row => row.customers?.area).filter((value): value is string => !!value))].sort().map(value => <option key={value}>{value}</option>)}</Dropdown></label>
+              <Button className="history-button" onClick={() => {setSearch("");setStatus("");setArea("");setPage(0);}}><HistoryIcon name="reset" />Clear filters</Button>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-sv-grid-border bg-sv-page p-4">
-              <div><p className="text-sm font-semibold text-sv-text">{rows.length} recipients</p><p className="mt-1 text-xs text-sv-muted">Updates every 10 seconds · Ordered by customer ID</p></div>
-              <Button type="button" className="sv-button min-h-10 bg-sv-primary px-4 text-white" disabled={exporting || !notSent.length} loading={exporting} onClick={() => void exportNotSent()}>{exporting ? "Preparing Excel…" : `Export not sent (${notSent.length})`}</Button>
-            </div>
-            <p className="text-sm leading-relaxed text-sv-muted">
-              Sent means
-              the provider accepted the message. Delivery and read updates require
-              WhatsApp acknowledgements. Unknown outcomes require review before
-              any resend.
-            </p>
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold">Delivery status</h3>
-              <div className="flex flex-wrap gap-2">
-              {Object.entries(counts).map(([state, count]) => (
-                <Button
-                  key={state}
-                  className="sv-button min-h-9 border-sv-border bg-white px-3 text-sv-text text-xs capitalize aria-pressed:border-sv-primary aria-pressed:bg-sv-primary aria-pressed:text-white"
-                  aria-pressed={status === state}
-                  onClick={() => {
-                    setStatus(status === state ? "" : state);
-                    setPage(0);
-                  }}
-                >
-                  {state.toLowerCase()} <strong>{count}</strong>
-                </Button>
-              ))}
-              </div>
-            </div>
-            <div className="rounded-md border border-sv-grid-border bg-sv-page p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Find recipients</h3><span className="text-xs text-sv-muted">Export includes all not-sent recipients, regardless of filters.</span></div>
-              <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(220px,2fr)_minmax(140px,1fr)_minmax(140px,1fr)_auto]">
-              <label className="sv-label">Search
-              <SearchBox className="sv-field"
-                aria-label="Search recipients"
-                placeholder="Search name, phone, STB / User ID or message"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(0);
-                }}
-              />
-              </label>
-              <label className="sv-label">
-                Status
-                <Dropdown className="sv-field"
-                  value={status}
-                  onChange={(e) => {
-                    setStatus(e.target.value);
-                    setPage(0);
-                  }}
-                >
-                  <option value="">All statuses</option>
-                  {Object.keys(counts).map((state) => (
-                    <option key={state} value={state}>
-                      {state.toLowerCase()}
-                    </option>
-                  ))}
-                </Dropdown>
-              </label>
-              <label className="sv-label">
-                Area
-                <Dropdown className="sv-field"
-                  value={area}
-                  onChange={(e) => {
-                    setArea(e.target.value);
-                    setPage(0);
-                  }}
-                >
-                  <option value="">All areas</option>
-                  {[
-                    ...new Set(
-                      rows
-                        .map((row) => row.customers?.area)
-                        .filter((value): value is string => !!value),
-                    ),
-                  ]
-                    .sort()
-                    .map((value) => (
-                      <option key={value}>{value}</option>
-                    ))}
-                </Dropdown>
-              </label>
-              <Button
-                className="sv-button min-h-[39px] w-full border-sv-border bg-white px-4 text-sv-text lg:w-auto"
-                onClick={() => {
-                  setSearch("");
-                  setStatus("");
-                  setArea("");
-                  setPage(0);
-                }}
-              >
-                Clear filters
-              </Button>
-              </div>
-            </div>
-            <div className="overflow-hidden rounded-md border border-sv-grid-border">
-              <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-4 py-3"><h3 className="font-semibold">Recipients</h3><span className="text-sm text-sv-muted">{filtered.length} of {rows.length} matching</span></div>
-              <div className="min-w-0 max-w-full overflow-auto">
-              <table className="w-full min-w-[850px] border-separate border-spacing-0">
-                <thead className="sticky top-0 z-10 bg-sv-primary text-white [&_tr]:bg-sv-primary">
-                  <tr>
-                    <th className="sv-th">Customer ID</th>
-                    <th className="sv-th">Customer</th>
-                    <th className="sv-th">Phone</th>
-                    <th className="sv-th">Area</th>
-                    <th className="sv-th">Status</th>
-                    <th className="sv-th">Sent at</th>
-                    <th className="sv-th">Message / details</th>
-                  </tr>
-                </thead>
-                <tbody className="[&>tr:nth-child(odd)]:bg-sv-row-alt [&>tr:nth-child(even)]:bg-sv-page">
-                  {filtered
-                    .slice(current * 50, current * 50 + 50)
-                    .map((row) => (
-                      <tr key={row.id}>
-                        <td className="sv-td">{row.customers?.customer_code || "—"}</td>
-                        <td className="sv-td">
-                          <b>{row.customers?.name ?? "Customer"}</b>
-                        </td>
-                        <td className="sv-td">{row.recipient_phone}</td>
-                        <td className="sv-td">{row.customers?.area || "—"}</td>
-                        <td className="sv-td">
-                          <span className="inline-block rounded-sv border border-sv-border bg-white px-2 py-0.5 text-xs">
-                            {row.status.toLowerCase()}
-                          </span>
-                        </td>
-                        <td className="sv-td">
-                          {row.sent_at
-                            ? new Date(row.sent_at).toLocaleString("en-IN")
-                            : "—"}
-                        </td>
-                        <td className="sv-td">
-                          <details className="min-w-36">
-                            <summary className="font-medium text-sv-primary">View message</summary>
-                            <p className="whitespace-pre-wrap">
-                              {row.rendered_message}
-                            </p>
-                            {row.last_error && <p>{row.last_error}</p>}
-                            {row.provider_message_id && (
-                              <p>Provider ID: {row.provider_message_id}</p>
-                            )}
-                            {row.delivered_at && (
-                              <p>
-                                Delivered:{" "}
-                                {new Date(row.delivered_at).toLocaleString()}
-                              </p>
-                            )}
-                            {row.read_at && (
-                              <p>
-                                Read: {new Date(row.read_at).toLocaleString()}
-                              </p>
-                            )}
-                          </details>
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-              </div>
-            </div>
-            {!filtered.length && (
-              <p>
-                {rows.length
-                  ? "No recipients match your filters."
-                  : "No recipients were queued for this campaign."}
-              </p>
-            )}
-            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-              <span>
-                {filtered.length} matching recipients of {rows.length}
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  className="sv-button min-h-9 border-sv-border bg-white px-3 text-sv-text"
-                  disabled={!current}
-                  onClick={() => setPage(current - 1)}
-                >
-                  Previous
-                </Button>
-                <span>
-                  Page {current + 1} of {lastPage + 1}
-                </span>
-                <Button
-                  className="sv-button min-h-9 border-sv-border bg-white px-3 text-sv-text"
-                  disabled={current >= lastPage}
-                  onClick={() => setPage(current + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
-          </>
-        )
-      )}
+          </div>
+          <div className="history-table-wrap"><table className="history-table min-w-[1000px]"><thead><tr><th>Customer ID ↑</th><th>Customer</th><th>Phone</th><th>Area</th><th>Status</th><th>Sent at</th><th>Message</th></tr></thead><tbody>
+            {filtered.slice(current * 50, current * 50 + 50).map(row => <tr key={row.id}>
+              <td>{row.customers?.customer_code || "—"}</td><td><strong>{row.customers?.name ?? "Customer"}</strong></td><td>{row.recipient_phone}</td><td>{row.customers?.area || "—"}</td><td><StatusBadge status={row.status} /></td><td>{row.sent_at ? new Date(row.sent_at).toLocaleString("en-IN") : "—"}</td>
+              <td><details className="history-message-details min-w-40"><summary className="history-button history-button-primary history-message-summary"><HistoryIcon name="message" />View message<HistoryIcon name="chevronDown" className="history-message-chevron" /></summary><p className="mt-2 whitespace-pre-wrap">{row.rendered_message}</p>{row.last_error && <p>{row.last_error}</p>}{row.provider_message_id && <p>Provider ID: {row.provider_message_id}</p>}{row.delivered_at && <p>Delivered: {new Date(row.delivered_at).toLocaleString()}</p>}{row.read_at && <p>Read: {new Date(row.read_at).toLocaleString()}</p>}</details></td>
+            </tr>)}
+          </tbody></table></div>
+          {!filtered.length && <p className="px-6 py-4">{rows.length ? "No recipients match your filters." : "No recipients were queued for this campaign."}</p>}
+          <div className="history-pagination"><span className="history-muted">Ordered by customer ID</span><div className="flex flex-wrap items-center gap-3"><Button className="history-button" disabled={!current} onClick={() => setPage(current - 1)}><HistoryIcon name="chevronLeft" />Previous</Button><span>Page {current + 1} of {lastPage + 1}</span><Button className="history-button" disabled={current >= lastPage} onClick={() => setPage(current + 1)}>Next<HistoryIcon name="chevronRight" /></Button></div></div>
+          <div className="history-info"><HistoryIcon name="info" /><p>Sent means the provider accepted the message. Delivery and read updates require WhatsApp acknowledgements. Unknown outcomes require review before any resend.</p></div>
+        </div>
+      </>}
     </section>
   );
 }

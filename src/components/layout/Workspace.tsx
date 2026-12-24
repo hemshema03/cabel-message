@@ -2,12 +2,13 @@
 import Button from '@/src/components/common/Button';
 import toast from "react-hot-toast";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {useFetchCampaignHistory} from '@/src/queries/campaignQueries';
 import {useLogout} from '@/src/queries/authQueries';
 import CustomerAccounts from "@/src/screens/accounts/CustomerAccounts";
+import CustomerMessagePage from "@/src/screens/accounts/CustomerMessagePage";
 import {customerAccountsRequest} from '@/src/queries/customerQueries';
 import CampaignDetails from "@/src/screens/history/CampaignDetails";
 import CampaignActions from "@/src/screens/history/components/CampaignActions";
@@ -17,6 +18,15 @@ import {useMessagingSettings} from '@/src/queries/messagingQueries';
 import UnpaidAccounts from "@/src/screens/unpaid/UnpaidAccounts";
 import AgentMessaging from "@/src/screens/announcements/AgentMessaging";
 import Dashboard from "@/src/screens/dashboard/Dashboard";
+import MastersPage from "@/src/screens/masters/MastersPage";
+import "@/src/screens/masters/masters.css";
+import ConnectIcon from "./ConnectIcon";
+import DTHIllustration from "./DTHIllustration";
+import HeaderSearch from "./HeaderSearch";
+import "./connect.css";
+import "@/src/screens/announcements/whatsapp-message.css";
+import { CampaignIcon, HistoryIcon, StatusBadge } from "@/src/screens/history/components/HistoryUI";
+import "@/src/screens/history/history.css";
 type Row = {
   id: string;
   name: string;
@@ -35,26 +45,28 @@ type Row = {
   customers?: Row;
 };
 const nav = [
-  ["dashboard", "Dashboard", "▦"],
-  ["accounts", "All customers", "◎"],
-  ["customers", "Announcements", "♧"],
-  ["masters", "Masters", "◇"],
-  ["history", "Message history", "↗"],
-  ["settings", "Settings", "⚙"],
-];
+  {href:"/dashboard", panel:"dashboard", title:"Dashboard", icon:"grid"},
+  {href:"/accounts", panel:"accounts", title:"Customer list", icon:"users"},
+  {href:"/accounts?filter=unpaid", panel:"unpaid", title:"Unpaid bills", icon:"receipt"},
+  {href:"/customers", panel:"customers", title:"WhatsApp Message", icon:"whatsapp"},
+  {href:"/history", panel:"history", title:"Message history", icon:"messages"},
+] as const;
 const titles: Record<string, string> = {
   dashboard: "Dashboard",
   accounts: "All customers",
   masters: "Masters",
   unpaid: "Unpaid bills",
-  customers: "Announcements",
+  customers: "WhatsApp Message",
   history: "Every message, accounted for.",
   settings: "Let’s keep you connected.",
 };
 export default function Workspace({
   campaignId,
   panelOverride,
-}: { campaignId?: string; panelOverride?: string } = {}) {
+  masterSection,
+  customerMessage = false,
+  dashboardNow,
+}: { campaignId?: string; panelOverride?: string; masterSection?: string; customerMessage?: boolean; dashboardNow?: string } = {}) {
   const { panel } = useParams<{ panel: string }>();
   const [navCollapsed, setNavCollapsed] = useState(false);
   const current = campaignId ? "history" : panelOverride ?? panel;
@@ -63,13 +75,18 @@ export default function Workspace({
       key={campaignId ?? current}
       panel={current}
       campaignId={campaignId}
+      masterSection={masterSection}
+      customerMessage={customerMessage}
+      dashboardNow={dashboardNow}
       navCollapsed={navCollapsed}
       setNavCollapsed={setNavCollapsed}
     />
   );
 }
-function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: string; campaignId?: string; navCollapsed: boolean; setNavCollapsed: (collapsed: boolean) => void }) {
+function Panel({ panel, campaignId, masterSection, customerMessage, dashboardNow, navCollapsed, setNavCollapsed }: { panel: string; campaignId?: string; masterSection?: string; customerMessage?: boolean; dashboardNow?: string; navCollapsed: boolean; setNavCollapsed: (collapsed: boolean) => void }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const [mastersOpen, setMastersOpen] = useState(panel === "masters");
   const cache = useQueryClient();
   const logout=useLogout();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -82,7 +99,7 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
     const close = (event: KeyboardEvent) => {
       if (event.key === "Escape") { setMenuOpen(false); menuButton.current?.focus(); }
       if (event.key === "Tab" && window.matchMedia("(max-width: 767px)").matches) {
-        const links = menu.current?.querySelectorAll<HTMLAnchorElement>("a[href]");
+        const links = menu.current?.querySelectorAll<HTMLElement>("a[href], button:not([disabled])");
         if (!links?.length) return;
         if (event.shiftKey && document.activeElement === links[0]) { event.preventDefault(); links[links.length - 1].focus(); }
         else if (!event.shiftKey && document.activeElement === links[links.length - 1]) { event.preventDefault(); links[0].focus(); }
@@ -106,14 +123,11 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
   async function refreshCustomers() {
     setRefreshingCustomers(true);
     try {
-      await cache.invalidateQueries({ queryKey: ["customer-accounts"], exact: true, refetchType: "none" });
-      await cache.fetchQuery({ queryKey: ["customer-accounts"], queryFn: () => customerAccountsRequest(), staleTime: 0 });
+      await cache.invalidateQueries({queryKey:["customer-accounts"],exact:true,refetchType:"none"});
+      await cache.fetchQuery({queryKey:["customer-accounts"],queryFn:()=>customerAccountsRequest(),staleTime:0});
       toast.success("Customers refreshed.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to refresh customers.");
-    } finally {
-      setRefreshingCustomers(false);
-    }
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Unable to refresh customers."); }
+    finally { setRefreshingCustomers(false); }
   }
   async function action(work: () => Promise<void>) {
     setBusy(true);
@@ -132,107 +146,41 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
     }
   }
   return (
-    <div className="min-h-dvh bg-sv-page">
+    <div className="connect-shell">
       <a
         className="sr-only focus:not-sr-only focus:fixed focus:top-1 focus:left-2 focus:z-50 focus:bg-white focus:p-2"
         href="#main"
       >
         Skip to content
       </a>
-      <header className="fixed inset-x-0 top-0 z-30 flex h-sv-header items-center gap-3 bg-sv-primary pr-3 text-white md:gap-5 md:pr-[30px]">
-        <Link
-          className="hidden h-sv-header w-28 shrink-0 items-center justify-center gap-2 bg-sv-sidebar-active text-white md:flex md:w-sv-sidebar"
-          href="/accounts"
-        >
-          <span
-            className="rounded-sv bg-white px-1.5 text-xl leading-7 font-bold text-sv-primary"
-            aria-hidden="true"
-          >
-            c.
-          </span>
-          <span className="grid text-lg leading-none font-bold [&_small]:mt-0.5 [&_small]:text-[7px] [&_small]:tracking-wide">
-            <span>cable</span>
-            <small>CUSTOMER MANAGER</small>
-          </span>
-        </Link>
-        <Button type="button" className="hidden size-11 place-items-center text-2xl md:grid" aria-controls="main-nav" aria-expanded={!navCollapsed} aria-label={navCollapsed ? "Expand navigation" : "Collapse navigation"} onClick={() => setNavCollapsed(!navCollapsed)}>&#9776;</Button>
-        <Button
-          type="button"
-          ref={menuButton}
-          className="ml-2 grid size-11 place-items-center text-2xl md:hidden"
-          aria-controls="main-nav"
-          aria-expanded={menuOpen}
-          aria-label="Toggle navigation"
-          onClick={() => setMenuOpen(!menuOpen)}
-        >
-          &#9776;
-        </Button>
-        <span className="text-[21px] font-semibold md:hidden">{panel === "accounts" ? "Customers" : titles[panel]}</span>
-        <Link
-          href="/accounts"
-          aria-label="Home"
-          className="hidden text-xl sm:block"
-        >
-          &#8962;
-        </Link>
-        <Link
-          className="ml-auto hidden items-center gap-2 text-xs sm:text-sm md:inline-flex"
-          href="/settings"
-        >
-          <i
-            className={
-              ready
-                ? "size-2 rounded-full bg-green-300"
-                : "size-2 rounded-full bg-sv-yellow"
-            }
-          />
-          {connection.isLoading
-            ? "Checking WhatsApp…"
-            : ready
-              ? "Fast2SMS configured"
-              : "WhatsApp needs attention"}
-        </Link>
-        {panel === "accounts" && <Button type="button" className="ml-auto grid size-11 place-items-center text-white md:hidden" aria-label={refreshingCustomers ? "Refreshing customers" : "Refresh customers"} title="Refresh customers" disabled={refreshingCustomers} onClick={() => void refreshCustomers()}><svg className={refreshingCustomers ? "motion-safe:animate-spin" : undefined} aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 11.8-2L20 12M4 12l2.7 5a7 7 0 0 0 11.8-2"/></svg></Button>}
-        <span
-          className="hidden border-l border-white/30 pl-4 lg:block"
-          title="Secure account"
-        >
-          Operator workspace
-        </span>
+      <header className="connect-header">
+        <Link href="/dashboard" className="connect-brand"><ConnectIcon name="tv"/><span>Cable Connect</span></Link>
+        <Button type="button" className="connect-menu connect-desktop-menu" aria-controls="main-nav" aria-expanded={!navCollapsed} aria-label={navCollapsed ? "Expand navigation" : "Collapse navigation"} onClick={() => setNavCollapsed(!navCollapsed)}><ConnectIcon name="menu"/></Button>
+        <Button type="button" ref={menuButton} className="connect-menu connect-mobile-menu" aria-controls="main-nav" aria-expanded={menuOpen} aria-label="Toggle navigation" onClick={() => setMenuOpen(!menuOpen)}><ConnectIcon name="menu"/></Button>
+        <HeaderSearch />
+        {panel === "accounts" && <Button type="button" className="connect-refresh" aria-label="Refresh customers" title="Refresh customers" disabled={refreshingCustomers} onClick={() => void refreshCustomers()}><HistoryIcon name="refresh" /></Button>}
+        <Link className="connect-status" href="/settings"><span className="connect-status-dot" style={{background:ready ? '#8de99c' : '#f5c65b'}}/>{connection.isLoading ? "Checking WhatsApp..." : ready ? "Fast2SMS configured" : "WhatsApp needs attention"}</Link>
+        <span className="connect-operator"><ConnectIcon name="user"/>Operator</span>
       </header>
-      {menuOpen && <Button type="button" aria-label="Close navigation" className="fixed inset-0 z-40 bg-black/50 md:hidden" onClick={() => { setMenuOpen(false); menuButton.current?.focus(); }} />}
-      <aside
-        id="main-nav"
-        ref={menu}
-        className={`fixed bottom-0 left-0 top-0 z-50 w-[85vw] max-w-80 overflow-y-auto bg-white text-sm shadow-xl md:top-sv-header md:z-30 md:max-w-none md:bg-sv-sidebar md:pt-3 md:shadow-none ${navCollapsed ? "md:hidden" : "md:block md:w-sv-sidebar"} ${menuOpen ? "block" : "hidden"}`}
-      >
-        <div className="bg-gradient-to-br from-[#a82360] to-[#ef1261] px-5 py-7 text-white md:hidden"><div className="mb-3 grid size-14 place-items-center rounded-full bg-white/25 text-2xl">C</div><strong className="text-lg">Cable</strong><p>Operator workspace</p></div>
-        <nav aria-label="Main navigation">
-          {nav.map(([href, title, icon]) => (
-            <Link
-              key={href}
-              href={"/" + href}
-              className={
-                panel === href
-                  ? "flex h-[58px] items-center gap-3 bg-[#fce7ef] px-5 text-[#a82360] md:h-[47px] md:bg-sv-sidebar-active md:text-white"
-                  : "flex h-[58px] items-center gap-3 px-5 text-gray-700 hover:bg-gray-100 md:h-[47px] md:text-gray-200 md:hover:bg-sv-sidebar-sub"
-              }
-              onClick={() => setMenuOpen(false)}
-              aria-current={panel === href ? "page" : undefined}
-            >
-              <span className="w-4 text-center text-base" aria-hidden="true">
-                {icon}
-              </span>
-              {title}
-              {panel === href && <i />}
-            </Link>
-          ))}
+      {menuOpen && <Button type="button" aria-label="Close navigation" className="fixed inset-0 z-40 bg-black/50 md:hidden" onClick={() => {setMenuOpen(false);menuButton.current?.focus();}} />}
+      <aside id="main-nav" ref={menu} className={`connect-sidebar ${navCollapsed ? "connect-collapsed" : ""} ${menuOpen ? "connect-open" : ""}`}>
+        <nav aria-label="Main navigation" className="connect-nav">
+          {nav.map(item => {const active = item.panel === "unpaid" ? panel === "accounts" && searchParams.get("filter") === "unpaid" : panel === item.panel && !(item.panel === "accounts" && searchParams.get("filter") === "unpaid");return <Link key={item.href} href={item.href} className="connect-nav-link" aria-current={active ? "page" : undefined} onClick={() => setMenuOpen(false)}><ConnectIcon name={item.icon}/>{item.title}</Link>})}
+          <div className="connect-divider"/>
+          <Button type="button" className={`connect-nav-link connect-masters-button ${panel === "masters" ? "connect-masters-active" : ""}`} aria-expanded={mastersOpen} aria-controls="masters-submenu" onClick={() => setMastersOpen(!mastersOpen)}><ConnectIcon name="layers"/><span>Masters</span><ConnectIcon name="chevron" className={`connect-master-chevron ${mastersOpen ? "open" : ""}`}/></Button>
+          <div id="masters-submenu" className={`connect-master-sub ${mastersOpen ? "open" : ""}`} inert={!mastersOpen}>
+            {([['monthly-plans','Monthly plans','package'],['add-on-channels','Add-on channels','tv'],['collection-agents','Collection agents','user'],['streets','Streets','pin'],['whatsapp-templates','WhatsApp templates','messages']] as const).map(([slug,label,icon])=><Link key={slug} href={`/masters/${slug}`} className="connect-nav-link" aria-current={masterSection === slug ? "page" : undefined} onClick={() => setMenuOpen(false)}><ConnectIcon name={icon}/>{label}</Link>)}
+          </div>
+          <Link href="/settings" className="connect-nav-link" aria-current={panel === "settings" ? "page" : undefined} onClick={() => setMenuOpen(false)}><ConnectIcon name="settings"/>Settings</Link>
         </nav>
+        <div className="connect-sidebar-bottom"><DTHIllustration/><Button type="button" className="connect-nav-link connect-signout" disabled={busy} onClick={() => action(async () => {await logout.mutateAsync();toast.success("Signed out.");router.replace("/login");router.refresh();})}><ConnectIcon name="logout"/>Sign out</Button></div>
       </aside>
-      <div className={`min-w-0 pt-sv-header ${navCollapsed ? "" : "md:pl-sv-sidebar"}`}>
-        <main id="main" className="min-w-0 space-y-3 px-3 py-4 max-md:bg-[#d7dfec] max-md:pb-24 lg:px-[30px]">
-          {panel !== "accounts" && (
-            <h1 className="mb-3 text-2xl font-semibold max-md:hidden">
+      <div className={`connect-content ${navCollapsed ? "" : "connect-content-expanded"}`}>
+        <main id="main" className={`connect-main space-y-3 ${panel === "customers" || customerMessage ? "whatsapp-content whatsapp-compact-main" : ""}`}>
+          {customerMessage && <div className="history-ui flex flex-wrap items-center justify-between gap-4 pb-2"><h1 className="history-title"><HistoryIcon name="messages"/>WhatsApp Message</h1><Link className="history-button history-button-primary" href="/accounts"><HistoryIcon name="arrowLeft"/>Back to customers</Link></div>}
+          {panel === "history" && <div className="history-ui flex flex-wrap items-center justify-between gap-4 pb-2"><h1 className="history-title"><HistoryIcon name="messages" />Every message, accounted for.</h1>{campaignId && <Link className="history-button history-button-primary" href="/history"><HistoryIcon name="arrowLeft" />Back to message history</Link>}</div>}
+          {panel !== "accounts" && panel !== "history" && panel !== "dashboard" && panel !== "masters" && (
+            <h1 className={panel === "customers" ? "text-2xl font-semibold" : "mb-3 text-2xl font-semibold max-md:hidden"}>
               {titles[panel] ?? "Page not found"}
             </h1>
           )}
@@ -260,93 +208,31 @@ function Panel({ panel, campaignId, navCollapsed, setNavCollapsed }: { panel: st
               Loading your workspace…
             </div>
           )}
-          {["accounts", "masters"].includes(panel) && (
-            <CustomerAccounts masterPage={panel === "masters"} />
+          {panel === "accounts" && !customerMessage && (
+            <CustomerAccounts key={searchParams.toString()} masterPage={false} initialSearch={searchParams.get("search") ?? ""} initialAction={searchParams.get("action") ?? ""} initialUnpaid={searchParams.get("filter") === "unpaid"} />
           )}
-          {panel === "dashboard" && <Dashboard />}
+          {customerMessage && <CustomerMessagePage />}
+          {panel === "masters" && masterSection && <MastersPage key={masterSection} section={masterSection} />}
+          {panel === "dashboard" && dashboardNow && <Dashboard initialNow={dashboardNow} />}
           {panel === "unpaid" && <>
             <UnpaidAccounts ready={ready} />
           </>}
           {panel === "customers" && <AgentMessaging ready={ready} />}
           {campaignId && <CampaignDetails id={campaignId} />}
           {panel === "history" && !campaignId && (
-            <section className="sv-panel">
-              <div className="flex flex-wrap items-center gap-2 justify-between border-b border-sv-grid-border pb-2">
-                <h2 className="text-lg font-semibold">Message campaigns</h2>
-                <span>Updates every 10 seconds</span>
-              </div>
-              {rows.length ? (
-                <div className="min-w-0 max-w-full overflow-auto">
-                  <table className="w-full border-separate border-spacing-0">
-                    <thead className="sticky top-0 z-10 bg-sv-primary text-white [&_tr]:bg-sv-primary">
-                      <tr>
-                        <th className="sv-th">Campaign</th>
-                        <th className="sv-th">Created</th>
-                        <th className="sv-th">Progress</th>
-                        <th className="sv-th">Details</th>
-                      </tr>
-                    </thead>
-                    <tbody className="[&>tr:nth-child(odd)]:bg-sv-row-alt [&>tr:nth-child(even)]:bg-sv-page">
-                      {rows.map((r) => (
-                        <tr key={r.id}>
-                          <td className="sv-td">
-                            <b>{r.title}</b>
-                          </td>
-                          <td className="sv-td">
-                            {new Date(r.created_at).toLocaleDateString("en-IN")}
-                          </td>
-                          <td className="sv-td">
-                            <span className="inline-block rounded-sv border border-sv-border bg-white px-2 py-0.5 text-xs">
-                              {r.status.replaceAll("_", " ").toLowerCase()}
-                            </span>
-                          </td>
-                          <td className="sv-td">
-                            <Link
-                              className="cursor-pointer text-sv-primary underline underline-offset-2"
-                              href={`/history/${r.id}`}
-                            >
-                              View recipients
-                            </Link>
-                            <CampaignActions
-                              id={r.id}
-                              title={r.title}
-                              status={r.status}
-                            />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <Empty
-                  title="Your messages will appear here"
-                  text="When a campaign is created, you can follow its progress here."
-                />
-              )}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-sv-grid-border bg-white p-2">
-                <span>Page {page + 1}</span>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    className="sv-button border-sv-border bg-white text-sv-text"
-                    disabled={!page}
-                    onClick={() => {
-                      setPage(page - 1);
-                    }}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    className="sv-button border-sv-border bg-white text-sv-text"
-                    disabled={rows.length < 50}
-                    onClick={() => {
-                      setPage(page + 1);
-                    }}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
+            <section className="history-ui history-card">
+              <div className="history-card-pad history-card-heading"><h2>Message campaigns</h2><span className="history-meta"><HistoryIcon name="refresh" />Updates every 10 seconds</span></div>
+              <div className="history-table-wrap"><table className="history-table">
+                <thead><tr><th>Campaign</th><th>Created</th><th>Progress</th><th>Actions</th></tr></thead>
+                <tbody>{rows.map((r) => <tr key={r.id}>
+                  <td><div className="history-campaign"><CampaignIcon title={r.title} /><span>{r.title}</span></div></td>
+                  <td>{new Date(r.created_at).toLocaleDateString("en-IN")}</td>
+                  <td><StatusBadge status={r.status} /></td>
+                  <td><div className="history-actions"><Link className="history-button history-button-primary" href={`/history/${r.id}`}><HistoryIcon name="users" />View recipients</Link><CampaignActions id={r.id} title={r.title} status={r.status} /></div></td>
+                </tr>)}</tbody>
+              </table></div>
+              {!rows.length && <Empty title="Your messages will appear here" text="When a campaign is created, you can follow its progress here." />}
+              <div className="history-pagination"><span className="history-muted">Page {page + 1}</span><div className="flex items-center gap-2"><Button className="history-button" disabled={!page} onClick={() => setPage(page - 1)}><HistoryIcon name="chevronLeft" />Previous</Button><Button className="history-button" disabled={rows.length < 50} onClick={() => setPage(page + 1)}>Next<HistoryIcon name="chevronRight" /></Button></div></div>
             </section>
           )}
           {panel === "settings" && (

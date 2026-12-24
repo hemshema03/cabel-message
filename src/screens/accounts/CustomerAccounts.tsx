@@ -107,6 +107,8 @@ function Popup({
       className={
         title === "Customer details"
           ? "sv-dialog w-[calc(100%-28px)] max-w-[380px] max-h-[90dvh] overflow-y-auto rounded-lg border-0 bg-[#fafafa] shadow-xl"
+          : title === "Payment"
+            ? "sv-dialog w-[calc(100%-32px)] max-w-[460px] max-h-[calc(100dvh-32px)] overflow-y-auto rounded-xl border border-sv-border shadow-2xl"
           : title === "Edit customer"
           ? "sv-dialog w-[calc(100%-16px)] border-sv-edit-header max-md:inset-0 max-md:m-0 max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:border-0 lg:w-[84%]"
           : title === "Advanced Filter"
@@ -519,9 +521,9 @@ export function Profile({
   );
 }
 export default function CustomerAccounts({
-  masterPage,
+  masterPage, initialSearch = "", initialAction = "", initialUnpaid = false,
 }: {
-  masterPage: boolean;
+  masterPage: boolean; initialSearch?: string; initialAction?: string; initialUnpaid?: boolean;
 }) {
   const router=useRouter();
   const [category, setCategory] = useState<Master["kind"] | "street" | "templates" | null>(
@@ -540,10 +542,10 @@ export default function CustomerAccounts({
   const saveAccounts=useSaveCustomerAccounts();
   const query = useFetchCustomers(!masterPage || (category !== null && category !== "templates"));
   const [editor, setEditor] = useState<{ id?: string; form: Form; expectedBalance?: number } | null>(
-    null,
+    initialAction === "add" && !masterPage ? { form: blankForm() } : null,
   );
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<Filters>({});
+  const [search, setSearch] = useState(initialSearch);
+  const [filters, setFilters] = useState<Filters>(initialUnpaid ? { payment_status: "unpaid" } : {});
   const [draft, setDraft] = useState<Filters | null>(null);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(1000);
@@ -1043,13 +1045,13 @@ export default function CustomerAccounts({
     <>
       {!editor && feedback}
       {payment && <Popup title="Payment" onClose={() => setPayment(null)} busy={busy}>
-        <form className="space-y-4 p-4" onSubmit={(event) => { event.preventDefault(); const amount = Number(payment.amount); if (!Number.isFinite(amount) || amount <= 0 || amount > Number(payment.row.balance) || !/^\d+(\.\d{1,2})?$/.test(payment.amount)) { setError("Enter a valid payment up to the outstanding balance."); return; } void save({ action: "partial-payment", id: payment.row.id, balance: Number(payment.row.balance), amount }, () => setPayment(null)); }}>
-          <p className="font-semibold">{payment.row.name} &middot; {payment.row.customer_code}</p>
-          <p>Outstanding: <strong>{currency.format(Number(payment.row.balance))}</strong></p>
-          <label className="sv-label">Amount paid<Input className="sv-field" type="number" min="0.01" max={payment.row.balance} step="0.01" required value={payment.amount} onChange={(event) => setPayment({ ...payment, amount: event.target.value })} /></label>
-          <p>Remaining balance: {currency.format(Math.max(0, Number(payment.row.balance) - (Number(payment.amount) || 0)))}</p>
-          {error && <p role="alert" className="text-red-600">{error}</p>}
-          <Button className="sv-button bg-sv-blue text-white" disabled={busy} loading={busy}>Confirm payment</Button>
+        <form className="space-y-5 p-5 sm:p-6" onSubmit={(event) => { event.preventDefault(); const amount = Number(payment.amount); if (!Number.isFinite(amount) || amount <= 0 || amount > Number(payment.row.balance) || !/^\d+(\.\d{1,2})?$/.test(payment.amount)) { setError("Enter a valid payment up to the outstanding balance."); return; } void save({ action: "partial-payment", id: payment.row.id, balance: Number(payment.row.balance), amount }, () => setPayment(null)); }}>
+          <div><p className="text-base font-semibold text-sv-text">{payment.row.name}</p><p className="mt-1 text-sm text-sv-muted">Customer ID: {payment.row.customer_code}</p></div>
+          <div className="rounded-lg border border-sv-border bg-sv-page p-4"><p className="text-sm text-sv-muted">Current outstanding balance</p><p className="mt-1 text-xl font-bold text-sv-text">{currency.format(Number(payment.row.balance))}</p></div>
+          <label className="sv-label gap-2 font-medium">Amount paid<Input className="sv-field h-11 rounded-lg" type="number" min="0.01" max={payment.row.balance} step="0.01" required value={payment.amount} onChange={(event) => setPayment({ ...payment, amount: event.target.value })} /></label>
+          <div className="flex items-center justify-between rounded-lg bg-[#fdf1f6] px-4 py-3 text-sm"><span className="text-sv-muted">Remaining balance</span><strong className="text-sv-text">{currency.format(Math.max(0, Number(payment.row.balance) - (Number(payment.amount) || 0)))}</strong></div>
+          {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          <div className="flex justify-end gap-2 border-t border-sv-border pt-4"><Button type="button" className="sv-button border border-sv-border bg-white text-sv-text" disabled={busy} onClick={() => setPayment(null)}>Cancel</Button><Button className="sv-button bg-sv-primary text-white" disabled={busy} loading={busy}>Confirm payment</Button></div>
         </form>
       </Popup>}
       {mobileDetails && (() => {

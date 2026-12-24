@@ -27,8 +27,12 @@ export function useFetchCollectionAgents(){
   catch(error){throw new Error(handleApiError(error,'Unable to load customers. Please try again.'));}
  },retry:1});
 }
-export function useFetchAnnouncementRecipients(){return useMutation({mutationFn:async(agent:string):Promise<Recipient[]>=>{
+export async function fetchAnnouncementRecipients(agent:string):Promise<Recipient[]>{
  const params=new URLSearchParams(agent?{agent}:{});
  try{return (await apiClient.get<Recipient[]>(apiRoutes.announcementRecipients+'?'+params)).data;}
  catch(error){throw new Error(handleApiError(error,'Unable to load customers. Please try again.'));}
-}});}
+}
+export function useFetchAnnouncementRecipients(){return useMutation({mutationFn:fetchAnnouncementRecipients});}
+export function useAnnouncementAudience(agent:string,enabled=true){
+ return useQuery({queryKey:['announcement-audience',agent],queryFn:()=>fetchAnnouncementRecipients(agent),enabled,retry:1});
+}

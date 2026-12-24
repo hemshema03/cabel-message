@@ -7,7 +7,7 @@ export function useFetchCampaignHistory(path:string,page:number,enabled:boolean)
  return useQuery({queryKey:[path,page],queryFn:async()=>{
   try{return (await apiClient.get(apiRoutes.history(path,page))).data;}
   catch(error){throw new Error(handleApiError(error,'Please try again.'));}
- },enabled,retry:1,refetchInterval:5000});
+ },enabled,retry:1,refetchInterval:10000});
 }
 export function useFetchCampaignDetails(id:string){
  return useQuery<CampaignDetail>({queryKey:['campaign-details',id],queryFn:async()=>{

@@ -1,5 +1,9 @@
+﻿import {Suspense} from 'react';
 import Workspace from '@/src/components/layout/Workspace';
-export default async function CampaignPage({params}:{params:Promise<{campaignId:string}>}){
+async function CampaignContent({params}:{params:Promise<{campaignId:string}>}){
  const {campaignId}=await params;
  return <Workspace campaignId={campaignId}/>;
+}
+export default function CampaignPage({params}:{params:Promise<{campaignId:string}>}){
+ return <Suspense fallback={<p>Loading...</p>}><CampaignContent params={params}/></Suspense>;
 }
