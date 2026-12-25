@@ -24,8 +24,9 @@ export function StatusBadge({status}: {status: string}) {
  const cancelled = ['CANCELLED', 'CANCELED'].includes(normalized);
  const warning = ['NEEDS_REVIEW', 'FAILED', 'UNKNOWN', 'ERROR'].includes(normalized);
  const sent = ['SENT', 'DELIVERED', 'READ', 'ACCEPTED'].includes(normalized);
+ const color = normalized==='PENDING'?'history-badge-pending':normalized==='SENT'||normalized==='ACCEPTED'?'history-badge-sent':normalized==='DELIVERED'?'history-badge-delivered':normalized==='READ'?'history-badge-read':warning?'history-badge-failed':cancelled?'history-badge-outline':'';
  const label = normalized === 'NEEDS_REVIEW' ? 'Needs review' : status.replaceAll('_', ' ').toLowerCase();
- return <span className={`history-badge ${cancelled ? 'history-badge-outline' : warning || sent ? 'history-badge-pink' : ''}`}><HistoryIcon name={cancelled ? 'cancel' : warning ? 'alert' : sent || normalized === 'COMPLETED' ? 'check' : 'refresh'}/><span>{label}</span></span>;
+ return <span className={`history-badge ${color}`}><HistoryIcon name={cancelled ? 'cancel' : warning ? 'alert' : sent || normalized === 'COMPLETED' ? 'check' : 'refresh'}/><span>{label}</span></span>;
 }
 export function CampaignIcon({title}: {title: string}) {
  const value = title.toLowerCase();

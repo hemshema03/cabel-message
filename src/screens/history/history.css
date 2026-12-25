@@ -29,6 +29,11 @@
 .history-badge .history-icon { width:16px; height:16px; }
 .history-badge-outline { border-color:#d3d7dd; background:#fff; color:#616b76; }
 .history-badge-pink { background:#fbedf3; color:#ae275f; }
+.history-badge-pending { background:#fff5ce; color:#805800; }
+.history-badge-sent { background:#edf0f3; color:#46515e; }
+.history-badge-delivered { background:#e4f6e9; color:#176b35; }
+.history-badge-read { background:#e6f0ff; color:#18549e; }
+.history-badge-failed { background:#ffebea; color:#a12a27; }
 .history-actions { display:flex; align-items:center; gap:12px; }
 .history-summary-top { display:flex; justify-content:space-between; gap:20px; flex-wrap:wrap; }
 .history-summary-title { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }

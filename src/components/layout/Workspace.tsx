@@ -209,7 +209,7 @@ function Panel({ panel, campaignId, masterSection, customerMessage, dashboardNow
             </div>
           )}
           {panel === "accounts" && !customerMessage && (
-            <CustomerAccounts key={searchParams.toString()} masterPage={false} initialSearch={searchParams.get("search") ?? ""} initialAction={searchParams.get("action") ?? ""} initialUnpaid={searchParams.get("filter") === "unpaid"} />
+            <CustomerAccounts key={searchParams.toString()} masterPage={false} initialSearch={searchParams.get("search") ?? ""} initialAction={searchParams.get("action") ?? ""} initialUnpaid={searchParams.get("filter") === "unpaid"} initialAgent={searchParams.get("agent") ?? ""} />
           )}
           {customerMessage && <CustomerMessagePage />}
           {panel === "masters" && masterSection && <MastersPage key={masterSection} section={masterSection} />}
@@ -221,7 +221,7 @@ function Panel({ panel, campaignId, masterSection, customerMessage, dashboardNow
           {campaignId && <CampaignDetails id={campaignId} />}
           {panel === "history" && !campaignId && (
             <section className="history-ui history-card">
-              <div className="history-card-pad history-card-heading"><h2>Message campaigns</h2><span className="history-meta"><HistoryIcon name="refresh" />Updates every 10 seconds</span></div>
+              <div className="history-card-pad history-card-heading"><div><h2>Message campaigns</h2><p className="history-muted text-sm mt-2">To check Fast2SMS delivery reports, open a campaign with View recipients, then select Refresh delivery reports.</p></div><span className="history-meta"><HistoryIcon name="refresh" />Campaign list updates every 10 seconds</span></div>
               <div className="history-table-wrap"><table className="history-table">
                 <thead><tr><th>Campaign</th><th>Created</th><th>Progress</th><th>Actions</th></tr></thead>
                 <tbody>{rows.map((r) => <tr key={r.id}>

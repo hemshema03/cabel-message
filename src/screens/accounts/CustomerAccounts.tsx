@@ -521,9 +521,9 @@ export function Profile({
   );
 }
 export default function CustomerAccounts({
-  masterPage, initialSearch = "", initialAction = "", initialUnpaid = false,
+  masterPage, initialSearch = "", initialAction = "", initialUnpaid = false, initialAgent = "",
 }: {
-  masterPage: boolean; initialSearch?: string; initialAction?: string; initialUnpaid?: boolean;
+  masterPage: boolean; initialSearch?: string; initialAction?: string; initialUnpaid?: boolean; initialAgent?: string;
 }) {
   const router=useRouter();
   const [category, setCategory] = useState<Master["kind"] | "street" | "templates" | null>(
@@ -545,7 +545,7 @@ export default function CustomerAccounts({
     initialAction === "add" && !masterPage ? { form: blankForm() } : null,
   );
   const [search, setSearch] = useState(initialSearch);
-  const [filters, setFilters] = useState<Filters>(initialUnpaid ? { payment_status: "unpaid" } : {});
+  const [filters, setFilters] = useState<Filters>({ ...(initialUnpaid ? { payment_status: "unpaid" } : {}), ...(initialAgent ? { agent: initialAgent } : {}) });
   const [draft, setDraft] = useState<Filters | null>(null);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(1000);
