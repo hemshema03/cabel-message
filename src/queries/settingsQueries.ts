@@ -1,6 +1,6 @@
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import type {PaymentSettings} from '@/lib/payment-settings';
-import type {MasterTemplate} from '@/lib/template-master';
+import type {CatalogTemplate,MasterTemplate,TemplateSettings} from '@/lib/template-master';
 import {apiRoutes} from '@/src/routes/apiRoutes';
 import apiClient from '@/src/utils/axios';
 import {handleApiError} from '@/src/utils/handleApiError';
@@ -25,17 +25,17 @@ export function useFetchPaymentHeader(){return useQuery({queryKey:headerKey,quer
 export function useSavePaymentHeader(onSaved:()=>void){
  const client=useQueryClient();return useMutation({mutationFn:(image:File)=>headerRequest(image),onSuccess:data=>{client.setQueryData(headerKey,data);onSaved();}});
 }
-async function readTemplates():Promise<MasterTemplate[]>{
- try{return (await apiClient.get<MasterTemplate[]>(apiRoutes.templateMaster,{headers:{'Cache-Control':'no-store'}})).data;}
+async function readTemplates():Promise<CatalogTemplate[]>{
+ try{return (await apiClient.get<CatalogTemplate[]>(apiRoutes.templateMaster,{headers:{'Cache-Control':'no-store'}})).data;}
  catch(error){throw new Error(handleApiError(error,'Unable to load templates.'));}
 }
-async function saveTemplate(input:{template:MasterTemplate;editing:boolean}):Promise<MasterTemplate>{
+async function saveTemplate(input:TemplateSettings):Promise<MasterTemplate>{
  try{return (await apiClient.post<MasterTemplate>(apiRoutes.templateMaster,input)).data;}
  catch(error){throw new Error(handleApiError(error,'Unable to load templates.'));}
 }
 export function useFetchTemplateMaster(){return useQuery({queryKey:['template-master'],queryFn:()=>readTemplates(),retry:false});}
 export function useSaveTemplateMaster(onSaved:()=>void){
- const client=useQueryClient();return useMutation({mutationFn:(input:{template:MasterTemplate;editing:boolean})=>saveTemplate(input),onSuccess:async()=>{
+ const client=useQueryClient();return useMutation({mutationFn:(input:TemplateSettings)=>saveTemplate(input),onSuccess:async()=>{
   onSaved();await Promise.all([client.invalidateQueries({queryKey:['template-master']}),client.invalidateQueries({queryKey:['fast2sms-settings']})]);
  }});
 }

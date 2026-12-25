@@ -7,14 +7,14 @@ const maxBytes=3*1024*1024;
 
 export async function currentHeader(db:SupabaseClient){
  const {data,error}=await db.storage.from(bucket).list(folder,{limit:1,sortBy:{column:'name',order:'desc'}});
- if(error||!data?.[0])throw new Error('Payment request image unavailable. Upload a default image in Settings.');
+ if(error||!data?.[0])throw new Error('Template header image unavailable. Upload a shared image in Settings.');
  return data[0].name;
 }
 
 export async function signedHeader(db:SupabaseClient,name:string){
- if(!/^\d{13}-[a-z0-9-]+\.(jpg|png)$/.test(name))throw new Error('Invalid payment request image.');
+ if(!/^\d{13}-[a-z0-9-]+\.(jpg|png)$/.test(name))throw new Error('Invalid template header image.');
  const {data,error}=await db.storage.from(bucket).createSignedUrl(folder+'/'+name,3600);
- if(error||!data?.signedUrl)throw new Error('Unable to load the payment request image.');
+ if(error||!data?.signedUrl)throw new Error('Unable to load the template header image.');
  return data.signedUrl;
 }
 
@@ -26,6 +26,6 @@ export async function saveHeader(db:SupabaseClient,file:File){
  if(!jpg&&!png)throw new Error('Choose a JPEG or PNG image.');
  const name=Date.now()+'-'+randomUUID()+(jpg?'.jpg':'.png');
  const {error}=await db.storage.from(bucket).upload(folder+'/'+name,bytes,{contentType:file.type,upsert:false});
- if(error)throw new Error('Could not save the payment request image to Supabase.');
+ if(error)throw new Error('Could not save the template header image to Supabase.');
  return name;
 }

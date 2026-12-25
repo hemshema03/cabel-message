@@ -249,7 +249,7 @@ function Panel({ panel, campaignId, masterSection, customerMessage, dashboardNow
                     <h2 className="text-base font-bold text-[#292f3a]">
                       Fast2SMS WhatsApp
                     </h2>
-                    <p className="mt-1 text-sm leading-6 text-sv-muted">Connection and approved message templates.</p>
+                    <p className="mt-1 text-sm leading-6 text-sv-muted">Active templates from Fast2SMS. <Link className="underline" href="/masters/whatsapp-templates">Configure templates</Link></p>
                     <span
                       className={'mt-3 inline-block rounded-full px-3 py-1 text-xs '+(
                         ready

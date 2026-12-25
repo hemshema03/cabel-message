@@ -3,7 +3,8 @@ import {randomUUID} from 'node:crypto';
 import {sendTemplate,messagingSettings,approvedTemplate,prepareSend,Fast2SmsError} from './fast2sms';
 import {signedHeader} from './payment-header';
 import {readPaymentSettings,type PaymentSettings} from './payment-settings';
-import {readMasterTemplates,type MasterTemplate} from './template-master';
+import type {MasterTemplate} from './template-master';
+import {readApprovedTemplates} from './fast2sms-templates';
 import {sendDelayMs} from './queue-config';
 import {canClaimBefore,QUEUE_BUDGET_MS,sendTimeoutBefore,MIN_SEND_TIMEOUT_MS} from './queue-timing';
 
@@ -23,9 +24,9 @@ export async function processQueue(db:SupabaseClient,options:{campaignId?:string
  try{
   await rpc('recover_queue');
   const payment=options.paymentSettings??await readPaymentSettings(db);
-  const master=options.masterTemplates??await readMasterTemplates(db);
+  const master=options.masterTemplates??await readApprovedTemplates(db);
   const settings=messagingSettings(payment,master);
-  if(!settings.configured||!settings.templates.length)throw new Error('Fast2SMS setup incomplete. Check Settings.');
+  if(!settings.configured||!settings.templates.length)throw new Error('Check Fast2SMS settings and active templates in Masters.');
   preflightDone=true;
   while(processed<5&&canClaimBefore(deadline)){
    const rows=await rpc('claim_queue',{owner:token,campaign:options.campaignId??null});
@@ -37,11 +38,11 @@ export async function processQueue(db:SupabaseClient,options:{campaignId?:string
     const snapshot=d.template_data;
     if(!snapshot)throw new Error('Recreate this legacy campaign using an approved template.');
     const template=approvedTemplate(snapshot.id,snapshot.unpaid,snapshot.receipt===true,payment,master);
-    if(template.imageHeader&&!headers.has(d.campaign_id)){
+    if((template.imageHeader||template.paymentButton)&&!headers.has(d.campaign_id)){
      const {data,error}=await db.from('campaigns').select('target_filter').eq('id',d.campaign_id).single();
-     if(error||!data?.target_filter?.header)throw new Error('Campaign image missing. Check the payment request header in Settings.');
+     if(error||!data?.target_filter||(template.imageHeader&&!data.target_filter.header))throw new Error('Campaign image missing. Check the WhatsApp header image in Settings.');
      if(template.paymentButton&&data.target_filter.payment_link!==template.link)throw new Error('Payment link changed or was not saved. Create a new campaign.');
-     headers.set(d.campaign_id,await signedHeader(db,data.target_filter.header));
+     headers.set(d.campaign_id,template.imageHeader?await signedHeader(db,data.target_filter.header):'');
     }
     const request=prepareSend(template,snapshot,d.recipient_phone,headers.get(d.campaign_id));
     if(request.message!==d.rendered_message)throw new Error('Template or payment details changed. Review and recreate this campaign.');

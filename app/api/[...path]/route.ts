@@ -9,7 +9,8 @@ import { customer,bill,month,safeCell } from '@/lib/domain';
 import {approvedTemplate,messagingSettings,prepareSend} from '@/lib/fast2sms';
 import {currentHeader,saveHeader,signedHeader} from '@/lib/payment-header';
 import {readPaymentSettings,savePaymentSettings,paymentSettingsSchema} from '@/lib/payment-settings';
-import {readMasterTemplates,templateMasterSchema} from '@/lib/template-master';
+import {templateSettingsSchema} from '@/lib/template-master';
+import {fetchApprovedTemplates,mappedTemplate,readApprovedTemplates,templateCatalog} from '@/lib/fast2sms-templates';
 import type {Template} from '@/lib/message-templates';
 
 function campaignBody(template:Template){
@@ -17,7 +18,7 @@ function campaignBody(template:Template){
 }
 async function templateConfig(){
  const db=queueDatabase();
- const [payment,master]=await Promise.all([readPaymentSettings(db),readMasterTemplates(db)]);
+ const [payment,master]=await Promise.all([readPaymentSettings(db),readApprovedTemplates(db)]);
  return {payment,master};
 }
 async function getApprovedTemplate(id:string,unpaid:boolean,receipt=false){
@@ -60,15 +61,16 @@ if(route==='settings/payment'&&['GET','POST'].includes(req.method)){
 if(route==='logout'){await db.auth.signOut();return Response.json({ok:true});}
 if(route==='template-master'&&['GET','POST'].includes(req.method)){
  const service=queueDatabase();
- if(req.method==='GET')return Response.json(await readMasterTemplates(service),{headers:{'Cache-Control':'no-store'}});
- const envelope=z.object({template:z.unknown(),editing:z.boolean()}).safeParse(body);
- if(!envelope.success)return Response.json({error:'Invalid template request.'},{status:400});
- const input=templateMasterSchema.safeParse(envelope.data.template);
- if(!input.success)return Response.json({error:input.error.issues[0]?.message??'Invalid template.'},{status:400});
- const values={...input.data,updated_at:new Date().toISOString()};
- const saved=envelope.data.editing?await service.from('message_template_master').update(values).eq('id',input.data.id).select('id').maybeSingle():await service.from('message_template_master').insert(values).select('id').single();
- if(saved.error||!saved.data)return Response.json({error:envelope.data.editing?'Unable to update template. Refresh and try again.':'Unable to add template. Check whether this message ID already exists.'},{status:400});
- return Response.json(input.data);
+ if(req.method==='GET')return Response.json(await templateCatalog(service),{headers:{'Cache-Control':'no-store'}});
+ const settings=templateSettingsSchema.safeParse(body);
+ if(!settings.success)return Response.json({error:'Choose a field for every Fast2SMS variable.'},{status:400});
+ const item=(await fetchApprovedTemplates()).find(template=>template.id===settings.data.id);
+ if(!item)return Response.json({error:'This template is no longer approved. Refresh Fast2SMS templates.'},{status:400});
+ const values=mappedTemplate(item,settings.data);
+ const {error}=await service.from('message_template_master').upsert({...values,updated_at:new Date().toISOString()},{onConflict:'id'});
+ if(error)throw new Error('Unable to save template settings. Refresh and retry.');
+ return Response.json(values);
+
 }
 if(route==='fast2sms/status'&&req.method==='GET'){
  const {payment,master}=await templateConfig();
@@ -147,8 +149,8 @@ if(route==='receipts'&&req.method==='POST'){
  const input=z.object({id:z.string().uuid(),customer_id:z.string().uuid(),message_id:z.string(),paid_amount:receiptAmount,confirmed:z.literal(true)}).parse(body);
  const template=await getApprovedTemplate(input.message_id,false,true);
  const saved=await db.from('campaigns').upsert({
-  id:input.id,title:'Payment receipt',type:'PAYMENT_RECEIPT',template:template.body,
-  target_filter:{ids:[input.customer_id],message_id:template.id,paid_amount:input.paid_amount},
+  id:input.id,title:'Payment receipt',type:'PAYMENT_RECEIPT',template:campaignBody(template),
+  target_filter:{ids:[input.customer_id],message_id:template.id,paid_amount:input.paid_amount,header:template.imageHeader?await currentHeader(queueDatabase()):undefined,payment_link:template.paymentButton?template.link:undefined},
  },{onConflict:'id',ignoreDuplicates:true});
  if(saved.error)throw saved.error;
  return Response.json({id:input.id});

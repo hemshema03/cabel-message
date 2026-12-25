@@ -18,8 +18,9 @@ export function useTemplate(unpaid:boolean,showImage=true,disabled=false,searcha
     {choices.map(item=><option key={item.id} value={item.id}>{item.label} · {item.id}</option>)}
    </Dropdown><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-lg text-sv-primary">⌄</span></span>
   </label>}
-  {showImage&&template?.imageHeader&&<><PaymentHeader/><p>WhatsApp button · Open payment link (PayPakka)</p></>}
-  {!choices.length&&<p className="border-l-4 border-sv-yellow bg-amber-50 px-3 py-2 text-amber-950">{unpaid?'No payment reminder is configured.':'No approved template is configured.'} Check Settings for details.</p>}
+  {showImage&&template?.imageHeader&&<PaymentHeader/>}
+  {showImage&&template?.paymentButton&&<p>WhatsApp button &middot; Open payment link</p>}
+  {!choices.length&&<p className="border-l-4 border-sv-yellow bg-amber-50 px-3 py-2 text-amber-950">{unpaid?'No payment reminder is configured.':'No approved template is configured.'} Check Masters &rsaquo; WhatsApp templates and payment settings.</p>}
  </div>;
  return {template,picker};
 }
