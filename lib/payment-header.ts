@@ -15,7 +15,26 @@ export async function signedHeader(db:SupabaseClient,name:string){
  if(!/^\d{13}-[a-z0-9-]+\.(jpg|png)$/.test(name))throw new Error('Invalid template header image.');
  const {data,error}=await db.storage.from(bucket).createSignedUrl(folder+'/'+name,3600);
  if(error||!data?.signedUrl)throw new Error('Unable to load the template header image.');
+ let url:URL;
+ try{url=new URL(data.signedUrl);}catch{throw new Error('Invalid template header image URL.');}
+ if(url.protocol!=='https:'||url.username||url.password)throw new Error('Template header image URL must use HTTPS.');
  return data.signedUrl;
+}
+
+export async function validatedHeader(db:SupabaseClient,name:string){
+ const url=await signedHeader(db,name);
+ let response:Response;
+ try{response=await fetch(url,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});}catch{throw new Error('Template header image is not accessible without authentication.');}
+ if(!response.ok||!response.body)throw new Error('Template header image is not accessible without authentication.');
+ const mime=response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+ const expected=name.endsWith('.jpg')?'image/jpeg':'image/png';
+ if(mime!==expected){await response.body.cancel();throw new Error('Template header image has an invalid MIME type.');}
+ const reader=response.body.getReader();let size=0;const chunks:Uint8Array[]=[];
+ try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>maxBytes)throw new Error('Template header image exceeds 3 MB.');chunks.push(value);}}finally{await reader.cancel();}
+ const bytes=Buffer.concat(chunks);
+ const valid=expected==='image/jpeg'?bytes.subarray(0,3).toString('hex')==='ffd8ff':bytes.subarray(0,8).toString('hex')==='89504e470d0a1a0a';
+ if(!size||!valid)throw new Error('Template header image is not a valid JPEG or PNG.');
+ return url;
 }
 
 export async function saveHeader(db:SupabaseClient,file:File){

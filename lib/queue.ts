@@ -1,7 +1,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {randomUUID} from 'node:crypto';
 import {sendTemplate,messagingSettings,approvedTemplate,prepareSend,Fast2SmsError} from './fast2sms';
-import {signedHeader} from './payment-header';
+import {validatedHeader} from './payment-header';
 import {readPaymentSettings,type PaymentSettings} from './payment-settings';
 import type {MasterTemplate} from './template-master';
 import {readApprovedTemplates} from './fast2sms-templates';
@@ -42,9 +42,9 @@ export async function processQueue(db:SupabaseClient,options:{campaignId?:string
      const {data,error}=await db.from('campaigns').select('target_filter').eq('id',d.campaign_id).single();
      if(error||!data?.target_filter||(template.imageHeader&&!data.target_filter.header))throw new Error('Campaign image missing. Check the WhatsApp header image in Settings.');
      if(template.paymentButton&&data.target_filter.payment_link!==template.link)throw new Error('Payment link changed or was not saved. Create a new campaign.');
-     headers.set(d.campaign_id,template.imageHeader?await signedHeader(db,data.target_filter.header):'');
+     headers.set(d.campaign_id,template.imageHeader?data.target_filter.header:'');
     }
-    const request=prepareSend(template,snapshot,d.recipient_phone,headers.get(d.campaign_id));
+    const request=prepareSend(template,snapshot,d.recipient_phone,template.imageHeader?await validatedHeader(db,headers.get(d.campaign_id)!):undefined);
     if(request.message!==d.rendered_message)throw new Error('Template or payment details changed. Review and recreate this campaign.');
     // This transaction rechecks eligibility and records intent BEFORE any network send.
     if(!await rpc('begin_queue_send',{owner:token,delivery:d.id,delay_ms:delay}))continue;

@@ -7,7 +7,7 @@ export const maxDuration=60;
 import { authorized, database } from '@/lib/db';
 import { customer,bill,month,safeCell } from '@/lib/domain';
 import {approvedTemplate,messagingSettings,prepareSend} from '@/lib/fast2sms';
-import {currentHeader,saveHeader,signedHeader} from '@/lib/payment-header';
+import {currentHeader,saveHeader,signedHeader,validatedHeader} from '@/lib/payment-header';
 import {readPaymentSettings,savePaymentSettings,paymentSettingsSchema} from '@/lib/payment-settings';
 import {templateSettingsSchema} from '@/lib/template-master';
 import {fetchApprovedTemplates,mappedTemplate,readApprovedTemplates,templateCatalog} from '@/lib/fast2sms-templates';
@@ -163,6 +163,7 @@ if(path[0]==='campaigns'&&path[2]==='send'&&req.method==='POST'){const input=z.o
  const template=await getApprovedTemplate(uploaded.data.target_filter?.message_id,uploaded.data.type==='PAYMENT_REMINDER',uploaded.data.type==='PAYMENT_RECEIPT');
  if(campaignBody(template)!==uploaded.data.template)throw new Error('Template changed. Create a new campaign.');
  if(template.paymentButton&&uploaded.data.target_filter?.payment_link!==template.link)throw new Error('Payment link changed or was not saved. Create a new campaign.');
+ if(template.imageHeader){const header=uploaded.data.target_filter?.header;if(!header)throw new Error('Campaign image missing. Check the WhatsApp header image in Settings.');await validatedHeader(queueDatabase(),header);}
  if(uploaded.data.target_filter?.source==='ACCOUNT_BALANCE'){const queued=await queueBalanceReminders(db,path[1]);if(queued.recipient_count)kickQueue(path[1]);return Response.json(queued);}
  if(uploaded.data.target_filter?.source==='UNPAID_UPLOAD'){const queued=await queueUpload(db,path[1]);kickQueue(path[1]);return Response.json(queued);}const queued=await db.rpc('queue_campaign',{campaign:path[1],allow_resend:input.allow_resend});if(queued.error)throw queued.error;const [campaign,deliveries]=await Promise.all([db.from('campaigns').select('target_filter').eq('id',path[1]).single(),db.from('message_deliveries').select('id',{count:'exact',head:true}).eq('campaign_id',path[1])]);if(campaign.error)throw campaign.error;if(deliveries.error)throw deliveries.error;const count=deliveries.count??0;if(count===0){const cancelled=await db.from('campaigns').update({status:'CANCELLED'}).eq('id',path[1]).eq('status','QUEUED');if(cancelled.error)throw cancelled.error;}kickQueue(path[1]);return Response.json(queueResult(campaign.data.target_filter?.ids?.length??0,count));}
 if(path[0]==='campaigns'&&['cancel','delete'].includes(path[2])&&req.method==='POST'){
