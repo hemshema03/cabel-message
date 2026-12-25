@@ -47,13 +47,14 @@ export class Fast2SmsError extends Error{
 }
 
 export async function sendTemplate(request:ReturnType<typeof prepareSend>,timeoutMs:number){
- if(request.paymentLink){
+ // Keep signed URLs intact in the JSON image link, outside the gateway query string.
+ if(request.mediaUrl||request.paymentLink){
   if(!request.language)throw new Error('Missing Fast2SMS template language.');
   const url=`https://www.fast2sms.com/dev/whatsapp/v26.0/${encodeURIComponent(process.env.FAST2SMS_PHONE_NUMBER_ID!)}/messages`;
   const components=[];
   if(request.mediaUrl)components.push({type:'header',parameters:[{type:'image',image:{link:request.mediaUrl}}]});
   if(request.parameters.length)components.push({type:'body',parameters:request.parameters.map(text=>({type:'text',text}))});
-  components.push({type:'button',sub_type:'payment_request',index:'0',parameters:[{type:'action',action:{payment_request:{payment_setting:{type:'payment_link',payment_link:{uri:request.paymentLink}}}}}]});
+  if(request.paymentLink)components.push({type:'button',sub_type:'payment_request',index:'0',parameters:[{type:'action',action:{payment_request:{payment_setting:{type:'payment_link',payment_link:{uri:request.paymentLink}}}}}]});
   const payload={
    messaging_product:'whatsapp',recipient_type:'individual',to:'91'+request.number,type:'template',
    template:{name:request.label,language:{code:request.language},components},
@@ -69,7 +70,6 @@ export async function sendTemplate(request:ReturnType<typeof prepareSend>,timeou
  url.searchParams.set('phone_number_id',process.env.FAST2SMS_PHONE_NUMBER_ID!);
  url.searchParams.set('message_id',request.id);
  url.searchParams.set('numbers',request.number);
- if(request.mediaUrl)url.searchParams.set('media_url',request.mediaUrl);
  if(request.parameters.length)url.searchParams.set('variables_values',request.parameters.join('|'));
  const response=await fetch(url,{
   headers:{Authorization:process.env.FAST2SMS_API_KEY!.trim(),Accept:'application/json'},

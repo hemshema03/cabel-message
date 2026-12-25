@@ -4,6 +4,40 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {parseApprovedTemplates,mappedTemplate,readApprovedTemplates} from '../lib/fast2sms-templates';
 import {templateSettingsSchema} from '../lib/template-master';
 import {messagingSettings,prepareSend,sendTemplate} from '../lib/fast2sms';
+import {validatedHeader} from '../lib/payment-header';
+
+test('image templates without buttons send each fresh signed link intact in JSON',async t=>{
+ const name='1798200000000-banner.jpg';
+ const base='https://storage.example.com/'+name+'?token='+'a'.repeat(500)+'%2F%3D&v=';
+ let signed=0,posted=0;
+ const db={storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:base+(++signed)}})})}} as unknown as SupabaseClient;
+ t.mock.method(globalThis,'fetch',async(input:RequestInfo|URL,init?:RequestInit)=>{
+  if(init?.method!=='POST'){
+   assert.equal(input,base+signed);
+   assert.equal(new Headers(init?.headers).has('authorization'),false);
+   if(signed===3)return new Response(null,{status:400});
+   return new Response(Uint8Array.of(255,216,255,217),{headers:{'content-type':'image/jpeg'}});
+  }
+  assert.match(String(input),/\/messages$/);
+  const {template}=JSON.parse(String(init.body));
+  assert.equal(template.language.code,'ta');
+  assert.deepEqual(template.components,[
+   {type:'header',parameters:[{type:'image',image:{link:base+(++posted)}}]},
+   {type:'body',parameters:[{type:'text',text:'Ravi'}]},
+  ]);
+  return Response.json({request_id:'mock'});
+ });
+ const template={id:'57164',label:'notice',language:'ta',imageHeader:true,body:'Hello {{name}}',unpaid:false,gpay:'',link:''};
+ const dispatch=async()=>sendTemplate(prepareSend(template,{name:'Ravi',area:''},'919876543210',await validatedHeader(db,name)),2000);
+ // Supply a dummy key in isolated test runs.
+ const key=process.env.FAST2SMS_API_KEY;
+ process.env.FAST2SMS_API_KEY='mock';
+ t.after(()=>{if(key===undefined)delete process.env.FAST2SMS_API_KEY;else process.env.FAST2SMS_API_KEY=key;});
+ assert.equal(await dispatch(),'mock');
+ assert.equal(await dispatch(),'mock');
+ await assert.rejects(dispatch(),/not accessible/);
+ assert.equal(posted,2);
+});
 
 const approved={
  message_id:42,template_id:'999',template_name:'balance_notice',language:'en',status:'Approved',

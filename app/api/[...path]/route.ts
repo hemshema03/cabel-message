@@ -49,7 +49,7 @@ if(route==='settings/payment-header'&&['GET','POST'].includes(req.method)){
   if(!(file instanceof File))throw new Error('Choose a JPEG or PNG image.');
   name=await saveHeader(storage,file);
  }else name=await currentHeader(storage);
- return Response.json({url:await signedHeader(storage,name)},{headers:{'Cache-Control':'no-store'}});
+ return Response.json({url:await validatedHeader(storage,name)},{headers:{'Cache-Control':'no-store'}});
 }
 if(route==='settings/payment'&&['GET','POST'].includes(req.method)){
  const storage=queueDatabase();
