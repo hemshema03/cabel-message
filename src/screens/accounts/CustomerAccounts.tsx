@@ -654,6 +654,7 @@ export default function CustomerAccounts({
         row.phone,
         row.area,
         row.profile.agent,
+        row.profile.vc,
       ].some((v) => v?.toLowerCase().includes(searchText))
     )
       return false;
@@ -1380,7 +1381,7 @@ export default function CustomerAccounts({
             <SearchBox
               className="sv-field h-9 rounded-l-none"
               aria-label="Search all customers"
-              placeholder="Search customers"
+              placeholder="Search customers or VC number"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);

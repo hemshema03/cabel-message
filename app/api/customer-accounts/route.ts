@@ -73,6 +73,20 @@ export async function POST(req:Request){
       if(result.error)throw result.error;
       return Response.json({message:'Street added.'});
     }
+    if(body.action==='edit-street' || body.action==='delete-street'){
+      const id=z.string().uuid().parse(body.id);
+      if(body.action==='delete-street'){
+        const result=await db.rpc('delete_street',{street_id:id});
+        if(result.error)throw result.error;
+        return Response.json({message:'Street deleted.'});
+      }
+      const field=z.string().trim().min(1).max(1000);
+      const street=z.object({name:field,area:field,city:field}).parse(body);
+      const result=await db.rpc('edit_street',{street_id:id,new_name:street.name,new_area:street.area,new_city:street.city});
+      if(result.error?.code==='23505')throw Error('This street already exists in that area and city.');
+      if(result.error)throw result.error;
+      return Response.json({message:'Street updated.'});
+    }
     if(body.action==='partial-payment'){
       const {id,balance,amount}=z.object({id:z.string().uuid(),balance:z.number().positive().multipleOf(.01),amount:z.number().positive().multipleOf(.01)}).parse(body);
       if(amount>balance)throw Error('Payment cannot exceed the outstanding balance.');

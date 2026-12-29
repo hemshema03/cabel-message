@@ -1,11 +1,5 @@
-export const paymentReceipt=`Dear user,
-Your last payment completed successfully
-
-amount: {{paid_amount}}
-
-Thank you.`;
-
 export type Template = {
+ language?:string;
  receipt?:boolean;
  imageHeader?:boolean;
  paymentButton?:boolean;

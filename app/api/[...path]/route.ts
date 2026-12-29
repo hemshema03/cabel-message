@@ -7,9 +7,10 @@ export const maxDuration=60;
 import { authorized, database } from '@/lib/db';
 import { customer,bill,month,safeCell } from '@/lib/domain';
 import {approvedTemplate,messagingSettings,prepareSend} from '@/lib/fast2sms';
-import {currentHeader,saveHeader,signedHeader} from '@/lib/payment-header';
+import {currentHeader,saveHeader,signedHeader,validatedHeader} from '@/lib/payment-header';
 import {readPaymentSettings,savePaymentSettings,paymentSettingsSchema} from '@/lib/payment-settings';
-import {readMasterTemplates,templateMasterSchema} from '@/lib/template-master';
+import {templateSettingsSchema} from '@/lib/template-master';
+import {fetchApprovedTemplates,mappedTemplate,readApprovedTemplates,templateCatalog} from '@/lib/fast2sms-templates';
 import type {Template} from '@/lib/message-templates';
 
 function campaignBody(template:Template){
@@ -17,7 +18,7 @@ function campaignBody(template:Template){
 }
 async function templateConfig(){
  const db=queueDatabase();
- const [payment,master]=await Promise.all([readPaymentSettings(db),readMasterTemplates(db)]);
+ const [payment,master]=await Promise.all([readPaymentSettings(db),readApprovedTemplates(db)]);
  return {payment,master};
 }
 async function getApprovedTemplate(id:string,unpaid:boolean,receipt=false){
@@ -48,7 +49,7 @@ if(route==='settings/payment-header'&&['GET','POST'].includes(req.method)){
   if(!(file instanceof File))throw new Error('Choose a JPEG or PNG image.');
   name=await saveHeader(storage,file);
  }else name=await currentHeader(storage);
- return Response.json({url:await signedHeader(storage,name)},{headers:{'Cache-Control':'no-store'}});
+ return Response.json({url:await validatedHeader(storage,name)},{headers:{'Cache-Control':'no-store'}});
 }
 if(route==='settings/payment'&&['GET','POST'].includes(req.method)){
  const storage=queueDatabase();
@@ -60,15 +61,16 @@ if(route==='settings/payment'&&['GET','POST'].includes(req.method)){
 if(route==='logout'){await db.auth.signOut();return Response.json({ok:true});}
 if(route==='template-master'&&['GET','POST'].includes(req.method)){
  const service=queueDatabase();
- if(req.method==='GET')return Response.json(await readMasterTemplates(service),{headers:{'Cache-Control':'no-store'}});
- const envelope=z.object({template:z.unknown(),editing:z.boolean()}).safeParse(body);
- if(!envelope.success)return Response.json({error:'Invalid template request.'},{status:400});
- const input=templateMasterSchema.safeParse(envelope.data.template);
- if(!input.success)return Response.json({error:input.error.issues[0]?.message??'Invalid template.'},{status:400});
- const values={...input.data,updated_at:new Date().toISOString()};
- const saved=envelope.data.editing?await service.from('message_template_master').update(values).eq('id',input.data.id).select('id').maybeSingle():await service.from('message_template_master').insert(values).select('id').single();
- if(saved.error||!saved.data)return Response.json({error:envelope.data.editing?'Unable to update template. Refresh and try again.':'Unable to add template. Check whether this message ID already exists.'},{status:400});
- return Response.json(input.data);
+ if(req.method==='GET')return Response.json(await templateCatalog(service),{headers:{'Cache-Control':'no-store'}});
+ const settings=templateSettingsSchema.safeParse(body);
+ if(!settings.success)return Response.json({error:'Choose a field for every Fast2SMS variable.'},{status:400});
+ const item=(await fetchApprovedTemplates()).find(template=>template.id===settings.data.id);
+ if(!item)return Response.json({error:'This template is no longer approved. Refresh Fast2SMS templates.'},{status:400});
+ const values=mappedTemplate(item,settings.data);
+ const {error}=await service.from('message_template_master').upsert({...values,updated_at:new Date().toISOString()},{onConflict:'id'});
+ if(error)throw new Error('Unable to save template settings. Refresh and retry.');
+ return Response.json(values);
+
 }
 if(route==='fast2sms/status'&&req.method==='GET'){
  const {payment,master}=await templateConfig();
@@ -147,8 +149,8 @@ if(route==='receipts'&&req.method==='POST'){
  const input=z.object({id:z.string().uuid(),customer_id:z.string().uuid(),message_id:z.string(),paid_amount:receiptAmount,confirmed:z.literal(true)}).parse(body);
  const template=await getApprovedTemplate(input.message_id,false,true);
  const saved=await db.from('campaigns').upsert({
-  id:input.id,title:'Payment receipt',type:'PAYMENT_RECEIPT',template:template.body,
-  target_filter:{ids:[input.customer_id],message_id:template.id,paid_amount:input.paid_amount},
+  id:input.id,title:'Payment receipt',type:'PAYMENT_RECEIPT',template:campaignBody(template),
+  target_filter:{ids:[input.customer_id],message_id:template.id,paid_amount:input.paid_amount,header:template.imageHeader?await currentHeader(queueDatabase()):undefined,payment_link:template.paymentButton?template.link:undefined},
  },{onConflict:'id',ignoreDuplicates:true});
  if(saved.error)throw saved.error;
  return Response.json({id:input.id});
@@ -161,6 +163,7 @@ if(path[0]==='campaigns'&&path[2]==='send'&&req.method==='POST'){const input=z.o
  const template=await getApprovedTemplate(uploaded.data.target_filter?.message_id,uploaded.data.type==='PAYMENT_REMINDER',uploaded.data.type==='PAYMENT_RECEIPT');
  if(campaignBody(template)!==uploaded.data.template)throw new Error('Template changed. Create a new campaign.');
  if(template.paymentButton&&uploaded.data.target_filter?.payment_link!==template.link)throw new Error('Payment link changed or was not saved. Create a new campaign.');
+ if(template.imageHeader){const header=uploaded.data.target_filter?.header;if(!header)throw new Error('Campaign image missing. Check the WhatsApp header image in Settings.');await validatedHeader(queueDatabase(),header);}
  if(uploaded.data.target_filter?.source==='ACCOUNT_BALANCE'){const queued=await queueBalanceReminders(db,path[1]);if(queued.recipient_count)kickQueue(path[1]);return Response.json(queued);}
  if(uploaded.data.target_filter?.source==='UNPAID_UPLOAD'){const queued=await queueUpload(db,path[1]);kickQueue(path[1]);return Response.json(queued);}const queued=await db.rpc('queue_campaign',{campaign:path[1],allow_resend:input.allow_resend});if(queued.error)throw queued.error;const [campaign,deliveries]=await Promise.all([db.from('campaigns').select('target_filter').eq('id',path[1]).single(),db.from('message_deliveries').select('id',{count:'exact',head:true}).eq('campaign_id',path[1])]);if(campaign.error)throw campaign.error;if(deliveries.error)throw deliveries.error;const count=deliveries.count??0;if(count===0){const cancelled=await db.from('campaigns').update({status:'CANCELLED'}).eq('id',path[1]).eq('status','QUEUED');if(cancelled.error)throw cancelled.error;}kickQueue(path[1]);return Response.json(queueResult(campaign.data.target_filter?.ids?.length??0,count));}
 if(path[0]==='campaigns'&&['cancel','delete'].includes(path[2])&&req.method==='POST'){
