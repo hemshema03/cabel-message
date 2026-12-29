@@ -730,12 +730,14 @@ export default function CustomerAccounts({
       const ExcelJS = await import("exceljs");
       const workbook = new ExcelJS.Workbook();
       const sheet = workbook.addWorksheet("Customers");
-      const visibleColumns = optionalColumns.filter(([key]) => shown.includes(key));
-      sheet.columns = visibleColumns.map(([key, label]) => ({ header: label, key, width: 22 }));
+      const exportColumns = optionalColumns.filter(
+        ([key]) => shown.includes(key) || key === "plan" || key === "channels",
+      );
+      sheet.columns = exportColumns.map(([key, label]) => ({ header: label, key, width: 22 }));
       for (const row of filtered) {
         const form = accountForm(row);
         const values: Record<string, string | number> = {};
-        for (const [key] of visibleColumns) {
+        for (const [key] of exportColumns) {
           if (key === "channels") values[key] = form.channels.join(", ");
           else if (key === "monthly_rent" || key === "monthly_total")
             values[key] = monthlyRent(row.monthly_rent, row.channel_fee, row.discount);
