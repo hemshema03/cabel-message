@@ -10,6 +10,7 @@ const complete=():Form=>({...blankForm(),customer_code:'A1',name:'Ravi',door:'12
 test('new customer form requires every marked field and accepts empty optional fields',()=>{
  const form=complete();
  assert.equal(newCustomerFormSchema.safeParse({...form,box:'',mso:'',balance:'',installation_amount:'',installation_date:'',discount:''}).success,true);
+ assert.equal(newCustomerFormSchema.safeParse({...form,discount:'-50'}).success,true);
  for(const field of ['customer_code','name','door','street','area','city','mobile','agent','vc','plan','monthly_rent','street_id'] as const)
   assert.equal(newCustomerFormSchema.safeParse({...form,[field]:''}).success,false,`${field} must be required`);
  assert.equal(newCustomerFormSchema.safeParse({...form,mobile:'invalid'}).success,false);
@@ -39,9 +40,14 @@ test('installation date is optional, validated and saved with the customer profi
 
 test('add customer form presents the requested order and disables incomplete saves',()=>{
  const html=renderToStaticMarkup(createElement(Profile,{form:blankForm(),setForm:()=>{},masters:[],streets:[],editing:false,busy:false,onSave:()=>{},onClose:()=>{}}));
+ const discountIndex=html.indexOf('Monthly discount (INR)');
+ const discountInput=html.slice(discountIndex,html.indexOf('>',discountIndex)+1);
+ assert.match(discountInput,/type="number"/);assert.doesNotMatch(discountInput,/\bmin=/);
  const labels=['CUSTOMER NAME','CUSTOMER ID','STATUS','DOOR NO','Street','AREA','CITY','MOBILE','COLLECTION AGENT','BOX TYPE','VC NUMBER','MSO NAME','MAIN PACKAGE','BASE PLAN AMOUNT','OUTSTANDING AMOUNT','INSTALLATION AMOUNT','INSTALLATION DATE','Monthly discount'];
  let previous=-1;for(const label of labels){const index=html.indexOf(label,previous+1);assert.ok(index>previous,`${label} should follow previous field`);previous=index;}
  assert.match(html,/Select HD or SD/);assert.match(html,/DD\/MM\/YYYY/);
  assert.doesNotMatch(html,/Monthly rent/);
  assert.match(html,/<button[^>]*disabled=""[^>]*>Save customer<\/button>/);
+ const editHtml=renderToStaticMarkup(createElement(Profile,{form:{...blankForm(),monthly_rent:'250',discount:'-50'},setForm:()=>{},masters:[],streets:[],editing:true,busy:false,onSave:()=>{},onClose:()=>{}}));
+ assert.match(editHtml,/surcharge/);
 });

@@ -41,7 +41,7 @@ const installationDate=z.preprocess(value=>{
 const amount=z.coerce.number().finite().min(-9999999999).max(9999999999).multipleOf(0.01);
 const text=z.string().trim().max(1000);
 export const formSchema=z.object({
-  status:text.min(1),customer_code:text.min(1),name:text.min(1),door:text,street:text,area:text,city:text,mobile:text,discount:amount.nonnegative().default(0),
+  status:text.min(1),customer_code:text.min(1),name:text.min(1),door:text,street:text,area:text,city:text,mobile:text,discount:amount.default(0),
   box:text,vc:text,mso:text,monthly_rent:amount.nonnegative(),installation_amount:z.preprocess(value=>value===''||value==null?0:value,amount.nonnegative()).transform(String),installation_date:installationDate,balance:amount,agent:text,plan:text,
   channels:z.array(text.min(1)).max(200),street_id:z.string().uuid().optional()
 });

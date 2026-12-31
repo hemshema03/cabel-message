@@ -406,7 +406,7 @@ export function Profile({
                     ))}
                   {section === "Connection details" && <label className="sv-form-row">
                     Monthly discount (INR)
-                    <Input className="sv-field" type="number" min="0" max="9999999999" step="0.01" value={form.discount} onChange={(event) => change("discount", event.target.value)} />
+                    <Input className="sv-field" type="number" max="9999999999" step="0.01" value={form.discount} onChange={(event) => change("discount", event.target.value)} />
                   </label>}
                 </div>
                 {section === "Connection details" && (
@@ -496,7 +496,9 @@ export function Profile({
                       </strong>
                       {" · "}
                       {currency.format(Number(form.monthly_rent))} base +{" "}
-                      {currency.format(channelFee)} add-ons − {currency.format(Number(form.discount || 0))} discount
+                      {currency.format(channelFee)} add-ons {Number(form.discount || 0) < 0 ? "+" : "−"}{" "}
+                      {currency.format(Math.abs(Number(form.discount || 0)))}{" "}
+                      {Number(form.discount || 0) < 0 ? "surcharge" : "discount"}
                     </p>}
                   </>
                 )}
@@ -1077,7 +1079,7 @@ export default function CustomerAccounts({
             <details open className="mt-2 overflow-hidden rounded-md border border-gray-200 bg-white shadow-sm">
               <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-3 text-sm font-medium"><span className="grid size-9 place-items-center rounded-full bg-[#566cff] text-white"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="m8 2 4 4 4-4M10 10l5 3-5 3z"/></svg></span><span className="flex-1 text-center">Subscription Details</span><span className="text-[#566cff]" aria-hidden="true">&#8963;</span></summary>
               <div className="mx-1 rounded bg-[#4053b5] px-3 py-3 text-center text-sm font-semibold text-white">VC Number : <span className="break-all">{form.vc || "Not available"}</span>{form.vc && <Button type="button" className="ml-2" aria-label="Copy VC number" onClick={() => navigator.clipboard.writeText(form.vc).then(() => toast.success("VC number copied."), () => toast.error("Could not copy VC number."))}><svg aria-hidden="true" className="inline" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="8" y="8" width="11" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg></Button>}</div>
-              <table className="my-3 w-full text-left text-xs"><thead className="border-y border-gray-300"><tr><th className="px-2 py-1">Subscription</th><th className="px-2 py-1 text-right">Amount</th></tr></thead><tbody><tr><td className="px-2 py-1">{form.plan || "Main package"}</td><td className="px-2 py-1 text-right">{currency.format(Number(row.monthly_rent))}</td></tr>{form.channels.length > 0 && <tr><td className="px-2 py-1">{form.channels.join(", ")}</td><td className="px-2 py-1 text-right">{currency.format(Number(row.channel_fee))}</td></tr>}{Number(row.discount) > 0 && <tr><td className="px-2 py-1">Discount</td><td className="px-2 py-1 text-right">-{currency.format(Number(row.discount))}</td></tr>}<tr className="border-y border-gray-300 font-semibold"><td className="px-2 py-1">Total</td><td className="px-2 py-1 text-right">{currency.format(monthlyRent(row.monthly_rent, row.channel_fee, row.discount))}</td></tr></tbody></table>
+              <table className="my-3 w-full text-left text-xs"><thead className="border-y border-gray-300"><tr><th className="px-2 py-1">Subscription</th><th className="px-2 py-1 text-right">Amount</th></tr></thead><tbody><tr><td className="px-2 py-1">{form.plan || "Main package"}</td><td className="px-2 py-1 text-right">{currency.format(Number(row.monthly_rent))}</td></tr>{form.channels.length > 0 && <tr><td className="px-2 py-1">{form.channels.join(", ")}</td><td className="px-2 py-1 text-right">{currency.format(Number(row.channel_fee))}</td></tr>}{Number(row.discount) !== 0 && <tr><td className="px-2 py-1">{Number(row.discount) < 0 ? "Surcharge" : "Discount"}</td><td className="px-2 py-1 text-right">{currency.format(-Number(row.discount))}</td></tr>}<tr className="border-y border-gray-300 font-semibold"><td className="px-2 py-1">Total</td><td className="px-2 py-1 text-right">{currency.format(monthlyRent(row.monthly_rent, row.channel_fee, row.discount))}</td></tr></tbody></table>
             </details>
             <div className="grid grid-cols-2 gap-2 py-4 text-center"><div><strong className="text-[#ff2675]">{currency.format(monthlyRent(row.monthly_rent, row.channel_fee, row.discount))}</strong><p className="mt-1 text-[10px] tracking-wide text-gray-500">Monthly Subscription</p></div><div><strong className="text-red-500">{currency.format(row.balance)}</strong><p className="mt-1 text-[10px] tracking-wide text-gray-500">Outstanding Amount</p></div></div>
             <div className="flex gap-2"><Button type="button" className="min-h-10 flex-1 rounded-full bg-[#4053b5] text-sm font-semibold text-white shadow disabled:opacity-50" disabled={busy || row.balance <= 0} onClick={() => { setMobileDetails(null); setError(""); setPayment({ row, amount: String(row.balance) }); }}>+ Payment</Button></div>

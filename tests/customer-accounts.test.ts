@@ -12,6 +12,7 @@ test('import, monthly accrual, settlement and edits preserve the customer balanc
       const sql=readFileSync('supabase/migrations/'+file+'.sql','utf8');
       await db.exec(sql.replace('create extension if not exists pgcrypto;','').split('create extension if not exists pg_cron;')[0]);
     }
+    await db.exec(readFileSync('supabase/migrations/0019_allow_negative_customer_discount.sql','utf8'));
     await db.exec("insert into customer_master(kind,name,amount) values ('channel','Sports',25)");
     const input=entry({...blankForm(),customer_code:'A',name:'Sample',monthly_rent:'200',balance:'-10',channels:['Sports'],agent:'Collector',plan:'Basic'});
     const insert=()=>db.query('select save_customer_profiles($1::jsonb)',[JSON.stringify([input])]);
@@ -49,6 +50,9 @@ test('import, monthly accrual, settlement and edits preserve the customer balanc
     await assert.rejects(db.query('select save_customer_profile_with_balance($1::jsonb,$2,$3)',[JSON.stringify({...edited,name:'Stale',balance:800}),account.id,270]),/changed/);
     const unchanged=(await db.query<{name:string;balance:string}>('select name,balance from customers')).rows[0];
     assert.equal(unchanged.name,'Updated');assert.equal(Number(unchanged.balance),700);
+    await db.query('select regenerate_customer_profile($1::jsonb,$2,$3,$4)',[JSON.stringify({...edited,discount:-25}),account.id,0,700]);
+    const negativeDiscount=(await db.query<{discount:string;balance:string}>('select discount,balance from customers')).rows[0];
+    assert.equal(Number(negativeDiscount.discount),-25);assert.equal(Number(negativeDiscount.balance),365);
     assert.equal((await db.query("select name from customer_master where kind='agent' and name='New Collector'")).rows.length,1);
     await db.exec("insert into customer_master(kind,name) values ('agent','Other')");
     await assert.rejects(db.query('select rename_collection_agent($1,$2)',['New Collector','Other']));
