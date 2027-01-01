@@ -696,12 +696,22 @@ export default function CustomerAccounts({
     }
     doc.title = "Customers";
     const style = doc.createElement("style");
-    style.textContent = `@page{size:A4 ${orientation};margin:10mm}body{font:12px Arial,sans-serif}table{border-collapse:collapse;width:100%}th,td{border:1px solid #aaa;padding:5px;text-align:left}th{background:#eee}tr{break-inside:avoid}`;
+    style.textContent = `@page{size:A4 ${orientation};margin:10mm}body{font:12px Arial,sans-serif}table{border-collapse:collapse;table-layout:fixed;width:100%}th,td{border:1px solid #aaa;padding:5px;text-align:left;overflow-wrap:anywhere}th{background:#eee}td.outstanding-amount{padding:3px;white-space:nowrap;font-size:10px}tr{break-inside:avoid}`;
     doc.head.appendChild(style);
     const heading = doc.createElement("h1");
     heading.textContent = `Customers (${filtered.length})`;
     doc.body.appendChild(heading);
     const table = doc.createElement("table");
+    const colgroup = doc.createElement("colgroup");
+    for (const [key] of visibleColumns) {
+      const col = doc.createElement("col");
+      if (key === "balance") col.style.width = "14%";
+      colgroup.appendChild(col);
+    }
+    const remarksColumn = doc.createElement("col");
+    remarksColumn.style.width = "22%";
+    colgroup.appendChild(remarksColumn);
+    table.appendChild(colgroup);
     const header = table.createTHead().insertRow();
     for (const [, label] of visibleColumns) {
       const cell = doc.createElement("th");
@@ -723,7 +733,9 @@ export default function CustomerAccounts({
         else if (key === "balance" || key === "installation_amount") value = currency.format(Number(form[key]));
         else if (key === "select" || key === "actions") value = "";
         else value = form[key];
-        tableRow.insertCell().textContent = value || "—";
+        const cell = tableRow.insertCell();
+        cell.textContent = value || "—";
+        if (key === "balance") cell.className = "outstanding-amount";
       }
       tableRow.insertCell();
     }
