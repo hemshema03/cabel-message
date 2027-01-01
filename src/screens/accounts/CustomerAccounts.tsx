@@ -191,6 +191,9 @@ function monthlyRent(base: string | number, channelFee: number, discount: string
     100
   );
 }
+export function printOrientation(columnCount: number): "portrait" | "landscape" {
+  return columnCount >= 8 ? "landscape" : "portrait";
+}
 const idOrder = new Intl.Collator("en-IN", { numeric: true });
 export function Profile({
   form,
@@ -679,6 +682,8 @@ export default function CustomerAccounts({
       : idOrder.compare(a.customer_code, b.customer_code),
   );
   function printCustomers() {
+    const visibleColumns = optionalColumns.filter(([key]) => shown.includes(key));
+    const orientation = printOrientation(visibleColumns.length + 1);
     const frame = document.createElement("iframe");
     frame.style.cssText = "position:fixed;width:0;height:0;border:0";
     document.body.appendChild(frame);
@@ -691,13 +696,12 @@ export default function CustomerAccounts({
     }
     doc.title = "Customers";
     const style = doc.createElement("style");
-    style.textContent = "@page{size:landscape;margin:10mm}body{font:12px Arial,sans-serif}table{border-collapse:collapse;width:100%}th,td{border:1px solid #aaa;padding:5px;text-align:left}th{background:#eee}tr{break-inside:avoid}";
+    style.textContent = `@page{size:A4 ${orientation};margin:10mm}body{font:12px Arial,sans-serif}table{border-collapse:collapse;width:100%}th,td{border:1px solid #aaa;padding:5px;text-align:left}th{background:#eee}tr{break-inside:avoid}`;
     doc.head.appendChild(style);
     const heading = doc.createElement("h1");
     heading.textContent = `Customers (${filtered.length})`;
     doc.body.appendChild(heading);
     const table = doc.createElement("table");
-    const visibleColumns = optionalColumns.filter(([key]) => shown.includes(key));
     const header = table.createTHead().insertRow();
     for (const [, label] of visibleColumns) {
       const cell = doc.createElement("th");
