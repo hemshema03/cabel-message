@@ -3,14 +3,9 @@ import assert from 'node:assert/strict';
 import {accountForm,blankForm,entry,formatInstallationDateInput,newCustomerFormSchema,selectMainPackage,type Form} from '@/lib/customer-profiles';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {printOrientation,Profile} from '@/src/screens/accounts/CustomerAccounts';
+import {Profile} from '@/src/screens/accounts/CustomerAccounts';
 
 const complete=():Form=>({...blankForm(),customer_code:'A1',name:'Ravi',door:'12',street:'Main Street',street_id:'00000000-0000-4000-8000-000000000001',area:'North',city:'Coimbatore',mobile:'9876543210',agent:'Collector',vc:'VC1',plan:'Basic',monthly_rent:'250',balance:'250'});
-
-test('customer print orientation adapts to the number of visible columns',()=>{
- assert.equal(printOrientation(7),'portrait');
- assert.equal(printOrientation(8),'landscape');
-});
 
 test('new customer form requires every marked field and accepts empty optional fields',()=>{
  const form=complete();

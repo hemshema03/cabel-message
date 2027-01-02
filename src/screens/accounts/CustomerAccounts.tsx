@@ -53,6 +53,13 @@ const filterKeys = [
 type FilterKey = (typeof filterKeys)[number];
 type Filters = Partial<Record<FilterKey, string>>;
 const columnLabels = Object.fromEntries(tableColumns);
+const printColumns = [
+  ["customer_code", "10%", "customer-id"],
+  ["name", "35%", "customer-name"],
+  ["mobile", "15%", "mobile"],
+  ["vc", "18%", "vc-number"],
+  ["balance", "12%", "outstanding-amount"],
+] as const;
 
 function dropdownOptions(key: FilterKey, accounts: Account[], masters: Master[], streets: Street[]) {
   let values: string[];
@@ -190,9 +197,6 @@ function monthlyRent(base: string | number, channelFee: number, discount: string
     Math.max(0, Math.round(Number(base) * 100) + Math.round(Number(channelFee) * 100) - Math.round(Number(discount || 0) * 100)) /
     100
   );
-}
-export function printOrientation(columnCount: number): "portrait" | "landscape" {
-  return columnCount >= 8 ? "landscape" : "portrait";
 }
 const idOrder = new Intl.Collator("en-IN", { numeric: true });
 export function Profile({
@@ -682,8 +686,6 @@ export default function CustomerAccounts({
       : idOrder.compare(a.customer_code, b.customer_code),
   );
   function printCustomers() {
-    const visibleColumns = optionalColumns.filter(([key]) => shown.includes(key));
-    const orientation = printOrientation(visibleColumns.length + 1);
     const frame = document.createElement("iframe");
     frame.style.cssText = "position:fixed;width:0;height:0;border:0";
     document.body.appendChild(frame);
@@ -696,48 +698,106 @@ export default function CustomerAccounts({
     }
     doc.title = "Customers";
     const style = doc.createElement("style");
-    style.textContent = `@page{size:A4 ${orientation};margin:10mm}body{font:12px Arial,sans-serif}table{border-collapse:collapse;table-layout:fixed;width:100%}th,td{border:1px solid #aaa;padding:5px;text-align:left;overflow-wrap:anywhere}th{background:#eee}td.outstanding-amount{padding:3px;white-space:nowrap;font-size:10px}tr{break-inside:avoid}`;
+    style.textContent = `
+      @page {
+        size: A4 portrait;
+        margin: 8mm;
+      }
+      @media print {
+        * { box-sizing: border-box; }
+        html, body {
+          width: 100%;
+          margin: 0;
+          padding: 0;
+          color: #000;
+          font: 10.5pt Arial, sans-serif;
+        }
+        h1 { margin: 0 0 3mm; }
+        table {
+          width: 100%;
+          table-layout: fixed;
+          border-collapse: collapse;
+        }
+        thead { display: table-header-group; }
+        tbody { display: table-row-group; }
+        tr { break-inside: avoid; page-break-inside: avoid; }
+        th, td {
+          border: 1px solid #aaa;
+          padding: 1mm 1.2mm;
+          text-align: left;
+          vertical-align: middle;
+          line-height: 1.2;
+        }
+        th {
+          background: #eee;
+          font-size: 8.5pt;
+          font-weight: bold;
+        }
+        tbody td { height: 9.3mm; }
+        .customer-id { text-align: center; white-space: nowrap; }
+        .customer-name {
+          text-align: left;
+          white-space: normal;
+          overflow-wrap: break-word;
+          word-break: normal;
+        }
+        .mobile, .vc-number {
+          text-align: left;
+          white-space: nowrap;
+          word-break: keep-all;
+        }
+        .outstanding-amount {
+          text-align: right;
+          white-space: nowrap;
+          font-size: 10.5pt;
+        }
+        th.outstanding-amount {
+          text-align: center;
+          white-space: normal;
+          overflow-wrap: normal;
+          word-break: normal;
+        }
+        .remarks { width: 10%; }
+        th.remarks { text-align: center; }
+      }
+    `;
     doc.head.appendChild(style);
     const heading = doc.createElement("h1");
     heading.textContent = `Customers (${filtered.length})`;
     doc.body.appendChild(heading);
     const table = doc.createElement("table");
     const colgroup = doc.createElement("colgroup");
-    for (const [key] of visibleColumns) {
+    for (const [, width] of printColumns) {
       const col = doc.createElement("col");
-      if (key === "balance") col.style.width = "14%";
+      col.style.width = width;
       colgroup.appendChild(col);
     }
     const remarksColumn = doc.createElement("col");
-    remarksColumn.style.width = "22%";
+    remarksColumn.style.width = "10%";
     colgroup.appendChild(remarksColumn);
     table.appendChild(colgroup);
     const header = table.createTHead().insertRow();
-    for (const [, label] of visibleColumns) {
+    for (const [key, , className] of printColumns) {
       const cell = doc.createElement("th");
-      cell.textContent = label;
+      cell.textContent = columnLabels[key];
+      cell.className = className;
       header.appendChild(cell);
     }
     const remarksHeader = doc.createElement("th");
     remarksHeader.textContent = "Remarks";
+    remarksHeader.className = "remarks";
     header.appendChild(remarksHeader);
     const body = table.createTBody();
     for (const row of filtered) {
       const form = accountForm(row);
       const tableRow = body.insertRow();
-      for (const [key] of visibleColumns) {
-        let value: string;
-        if (key === "channels") value = form.channels.join(", ");
-        else if (key === "monthly_rent" || key === "monthly_total")
-          value = currency.format(monthlyRent(row.monthly_rent, row.channel_fee, row.discount));
-        else if (key === "balance" || key === "installation_amount") value = currency.format(Number(form[key]));
-        else if (key === "select" || key === "actions") value = "";
-        else value = form[key];
+      for (const [key, , className] of printColumns) {
+        const value = key === "balance" ? currency.format(row.balance) : form[key];
         const cell = tableRow.insertCell();
         cell.textContent = value || "—";
-        if (key === "balance") cell.className = "outstanding-amount";
+        cell.className = className;
       }
-      tableRow.insertCell();
+      tableRow.insertCell().className = "remarks";
     }
     doc.body.appendChild(table);
     printWindow.addEventListener("afterprint", () => frame.remove(), { once: true });
