@@ -54,8 +54,9 @@ type FilterKey = (typeof filterKeys)[number];
 type Filters = Partial<Record<FilterKey, string>>;
 const columnLabels = Object.fromEntries(tableColumns);
 const printColumns = [
+  ["select", "8%", "select"],
   ["customer_code", "10%", "customer-id"],
-  ["name", "35%", "customer-name"],
+  ["name", "27%", "customer-name"],
   ["mobile", "15%", "mobile"],
   ["vc", "18%", "vc-number"],
   ["balance", "12%", "outstanding-amount"],
@@ -734,6 +735,27 @@ export default function CustomerAccounts({
           font-weight: bold;
         }
         tbody td { height: 9.3mm; }
+        .select {
+          text-align: center;
+          white-space: nowrap;
+          padding-right: 0.2mm;
+          padding-left: 0.2mm;
+        }
+        .print-selection {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 1mm;
+          white-space: nowrap;
+        }
+        .print-checkbox {
+          appearance: none;
+          width: 3.5mm;
+          height: 3.5mm;
+          flex: 0 0 auto;
+          margin: 0;
+          border: 1px solid #000;
+        }
         .customer-id { text-align: center; white-space: nowrap; }
         .customer-name {
           text-align: left;
@@ -788,14 +810,27 @@ export default function CustomerAccounts({
     remarksHeader.className = "remarks";
     header.appendChild(remarksHeader);
     const body = table.createTBody();
-    for (const row of filtered) {
+    for (const [index, row] of filtered.entries()) {
       const form = accountForm(row);
       const tableRow = body.insertRow();
       for (const [key, , className] of printColumns) {
-        const value = key === "balance" ? currency.format(row.balance) : form[key];
         const cell = tableRow.insertCell();
-        cell.textContent = value || "—";
         cell.className = className;
+        if (key === "select") {
+          const selection = doc.createElement("label");
+          selection.className = "print-selection";
+          const serial = doc.createElement("span");
+          serial.textContent = String(index + 1);
+          const checkbox = doc.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.setAttribute("aria-label", "Select " + row.customer_code);
+          checkbox.className = "print-checkbox";
+          selection.append(serial, checkbox);
+          cell.appendChild(selection);
+          continue;
+        }
+        const value = key === "balance" ? currency.format(row.balance) : form[key];
+        cell.textContent = value || "—";
       }
       tableRow.insertCell().className = "remarks";
     }
@@ -1472,10 +1507,11 @@ export default function CustomerAccounts({
       </section>
       <section className="min-w-0" aria-label="Customer directory">
         <div className="space-y-1.5 pb-28 md:hidden">
-          {visible.map((row) => {
+          {visible.map((row, index) => {
             const form = accountForm(row);
+            const serial = current * pageSize + index + 1;
             return <div key={row.id} className="flex items-stretch gap-2 rounded-md bg-[#505b6c] text-white shadow-sm">
-              {mobileSelect && <label className="flex items-center pl-3"><Input type="checkbox" className="size-5" aria-label={"Select " + row.customer_code} disabled={busy} checked={selected.includes(row.id)} onChange={(event) => { setSelected(event.target.checked ? [...selected, row.id] : selected.filter(id => id !== row.id)); }} /></label>}
+              {mobileSelect && <label className="flex items-center gap-2 pl-3"><span aria-hidden="true" className="min-w-5 text-right text-xs tabular-nums">{serial}</span><Input type="checkbox" className="size-5" aria-label={"Select " + row.customer_code} disabled={busy} checked={selected.includes(row.id)} onChange={(event) => { setSelected(event.target.checked ? [...selected, row.id] : selected.filter(id => id !== row.id)); }} /></label>}
               <Button type="button" className="block min-h-24 min-w-0 flex-1 p-3 text-left" onClick={() => { const menu = document.getElementById("mobile-columns") as HTMLDetailsElement | null; if (menu) menu.open = false; setMobileDetails(row.id); }}>
               <span className="flex items-start gap-2"><span aria-label={row.is_active ? "Active" : "Inactive"} className={`mt-1.5 size-3 shrink-0 rounded-full ${row.is_active ? "bg-[#4caf50]" : "bg-gray-400"}`} /><strong className="break-words text-lg leading-tight">{row.name}</strong></span>
               <span className="mt-2 flex justify-between gap-2"><span>ID : {row.customer_code}</span><strong className="text-[#ffeb3b]">{currency.format(row.balance)}</strong></span>
@@ -1536,25 +1572,29 @@ export default function CustomerAccounts({
               </tr>
             </thead>
             <tbody className="[&>tr:nth-child(odd)]:bg-sv-row-alt [&>tr:nth-child(even)]:bg-sv-page">
-              {visible.map((row) => {
+              {visible.map((row, index) => {
                 const f = accountForm(row);
+                const serial = current * pageSize + index + 1;
                 return (
                   <tr key={row.id}>
                     <td className="sv-td">
-                      <Input
-                        className="size-3.5 shrink-0 accent-sv-primary"
-                        type="checkbox"
-                        aria-label={"Select " + row.customer_code}
-                        disabled={busy}
-                        checked={selected.includes(row.id)}
-                        onChange={(e) => {
-                                              setSelected(
-                            e.target.checked
-                              ? [...selected, row.id]
-                              : selected.filter((id) => id !== row.id),
-                          );
-                        }}
-                      />
+                      <label className="inline-flex items-center justify-center gap-2">
+                        <span aria-hidden="true" className="min-w-5 text-right text-xs tabular-nums">{serial}</span>
+                        <Input
+                          className="size-3.5 shrink-0 accent-sv-primary"
+                          type="checkbox"
+                          aria-label={"Select " + row.customer_code}
+                          disabled={busy}
+                          checked={selected.includes(row.id)}
+                          onChange={(e) => {
+                            setSelected(
+                              e.target.checked
+                                ? [...selected, row.id]
+                                : selected.filter((id) => id !== row.id),
+                            );
+                          }}
+                        />
+                      </label>
                     </td>
                     {columns
                       .filter(([key]) => shown.includes(key))
